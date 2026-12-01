@@ -1,0 +1,51 @@
+{
+  "source_repository": "https://github.com/qyzhaogog/cmssw",
+  "source_commit": "7bcc1d01acc08c76cc78fd4b9e33e1d94f0ed792",
+  "official_ancestor": "7167add78d247d3afdaa823485392c786545f672",
+  "packages": [
+    "Configuration/Eras",
+    "Configuration/PyReleaseValidation",
+    "Configuration/StandardSequences",
+    "DataFormats/L1TMuonPhase2",
+    "DataFormats/RPCDigi",
+    "Geometry/RPCGeometry",
+    "IOMC/RandomEngine",
+    "L1Trigger/L1TMuonEndCapPhase2",
+    "L1Trigger/RPCTriggerPrimitives",
+    "RecoLocalMuon/RPCRecHit",
+    "SimMuon/Configuration",
+    "SimMuon/RPCDigitizer",
+    "RPCTools/ParticleGuns",
+    "RPCTools/Simulations"
+  ],
+  "upstreams": {
+    "Boris": "024b98a6317659d975bb82e8014faec403198192",
+    "Juhee_Jongwon": "318368aba1e63e65670eca0f0f0ca423f4619b2f",
+    "Klajdi": "0382e4646e6c821af225bc68f9d1cee72734d7df"
+  },
+  "history": "Original contributor history remains in the source CMSSW repository. This repository contains a package snapshot.",
+  "compatibility": "Default direct-checkout profile: CMSSW_20_1_0_pre5. The package snapshot contains the official pre5 RandomNumberGeneratorService.cc implementation.",
+  "compatibility_sha256": {
+    "RPCTools/Simulations/doc/compat/CMSSW_20_1_0_pre5/IOMC/RandomEngine/plugins/RandomNumberGeneratorService.cc": "36f3224f8684dac8117b24a4d97a7116f0b36c4c814d77c071b93465d7d275ac"
+  },
+  "tool_packages": {},
+  "tool_source": {
+    "repository": "original CMSSW14 project",
+    "commit": "1e27fe86e6d3",
+    "packages": [
+      "EMTFTools/ParticleGuns"
+    ],
+    "changes": [
+      "LLP daughter mass from particle table",
+      "two-body threshold checks",
+      "isotropic rest-frame decay",
+      "configurable LLP mass range"
+    ]
+  },
+  "local_changes": [
+    "L1Trigger/RPCTriggerPrimitives/test/RPCTPPerformanceNtuple.cc: configurable primary selection and multi-primary truth rows",
+    "EMTFTools: native package layout, named single-muon psets with 2000-event defaults",
+    "Rename the installed auxiliary packages from EMTFTools to RPCTools; retain original tool-source package names in provenance.",
+    "RPCtest and EMTFtest sample workflows; ordinary particles, inverse-pT muons, stable staus and LLP decays; EMTF diagnostic ntuple using existing 40-input models."
+  ]
+}

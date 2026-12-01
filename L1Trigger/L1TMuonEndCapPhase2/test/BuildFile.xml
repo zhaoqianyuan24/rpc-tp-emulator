@@ -1,0 +1,32 @@
+<bin file="testRPCTiming.cc" name="testPhase2RPCTiming">
+  <use name="L1Trigger/L1TMuonEndCapPhase2"/>
+  <use name="L1Trigger/RPCTriggerPrimitives"/>
+  <use name="hls"/>
+</bin>
+<library file="RPCMigrationValidation.cc" name="testRPCMigrationValidation">
+  <use name="FWCore/Framework"/>
+  <use name="FWCore/ParameterSet"/>
+  <use name="DataFormats/RPCDigi"/>
+  <use name="DataFormats/RPCRecHit"/>
+  <use name="DataFormats/L1TMuonPhase2"/>
+  <flags EDM_PLUGIN="1"/>
+</library>
+
+
+
+<bin file="testRPCNNFeatures.cc" name="testRPCNNFeatures">
+  <use name="L1Trigger/L1TMuonEndCapPhase2"/>
+  <use name="DataFormats/L1TMuonPhase2"/>
+  <use name="FWCore/Utilities"/>
+  <use name="hls"/>
+</bin>
+
+<library file="EMTFRPCNNInputValidation.cc" name="testEMTFRPCNNInputValidation">
+  <use name="FWCore/Framework"/>
+  <use name="FWCore/ParameterSet"/>
+  <use name="FWCore/Utilities"/>
+  <use name="DataFormats/L1TMuonPhase2"/>
+  <use name="L1Trigger/L1TMuonEndCapPhase2"/>
+  <use name="hls"/>
+  <flags EDM_PLUGIN="1"/>
+</library>

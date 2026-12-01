@@ -1,0 +1,13 @@
+<library file="*.cc" name="L1TriggerRPCTriggerPrimitivesPlugins">
+  <use name="L1Trigger/RPCTriggerPrimitives"/>
+  <use name="DataFormats/L1TMuonPhase2"/>
+  <use name="DataFormats/MuonDetId"/>
+  <use name="DataFormats/RPCDigi"/>
+  <use name="FWCore/Framework"/>
+  <use name="FWCore/ParameterSet"/>
+  <use name="FWCore/Utilities"/>
+  <use name="Geometry/CommonTopologies"/>
+  <use name="Geometry/Records"/>
+  <use name="Geometry/RPCGeometry"/>
+  <flags EDM_PLUGIN="1"/>
+</library>

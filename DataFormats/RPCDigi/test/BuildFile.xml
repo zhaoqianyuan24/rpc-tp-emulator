@@ -1,0 +1,4 @@
+<bin file="testIRPCDigiTime.cc" name="testIRPCDigiTime">
+  <use name="DataFormats/RPCDigi"/>
+</bin>
+<test name="testIRPCDigiTimeRoundTrip" command="testIRPCDigiTime"/>

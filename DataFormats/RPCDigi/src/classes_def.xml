@@ -1,0 +1,67 @@
+<lcgdict>
+<class name="io_v1::RPCDigi" ClassVersion="3">
+ <version ClassVersion="3" checksum="1065992507"/>
+</class>
+<class name="std::vector<io_v1::RPCDigi>"/>
+<class name="std::map<RPCDetId,std::vector<io_v1::RPCDigi> >"/>
+<class name="std::pair<RPCDetId,std::vector<io_v1::RPCDigi> >"/>
+<class name="MuonDigiCollection<RPCDetId,io_v1::RPCDigi>"/> 
+<class name="edm::Wrapper<MuonDigiCollection<RPCDetId,io_v1::RPCDigi>>" splitLevel="0"/> 
+
+<class name="RPCDigiPhase2" ClassVersion="3">
+ <version ClassVersion="3" checksum="1584553419"/>
+</class>
+<class name="std::vector<RPCDigiPhase2>"/>
+<class name="std::map<RPCDetId,std::vector<RPCDigiPhase2> >"/>
+<class name="std::pair<RPCDetId,std::vector<RPCDigiPhase2> >"/>
+<class name="MuonDigiCollection<RPCDetId,RPCDigiPhase2>"/>
+<class name="edm::Wrapper<MuonDigiCollection<RPCDetId,RPCDigiPhase2>>" splitLevel="0"/>
+
+<class name="IRPCDigi" ClassVersion="5">
+ <version ClassVersion="5" checksum="2811897911"/>
+ <version ClassVersion="4" checksum="4113503751"/>
+ <version ClassVersion="3" checksum="4103044833"/>
+</class>
+<ioread sourceClass="IRPCDigi" targetClass="IRPCDigi" version="[3-4]"
+ source="int bxLR_; signed char sbxLR_" target="coarseLR_">
+ <![CDATA[coarseLR_ = static_cast<uint16_t>(10LL * onfile.bxLR_ + onfile.sbxLR_);]]>
+</ioread>
+<ioread sourceClass="IRPCDigi" targetClass="IRPCDigi" version="[3-4]"
+ source="int bxHR_; signed char sbxHR_" target="coarseHR_">
+ <![CDATA[coarseHR_ = static_cast<uint16_t>(10LL * onfile.bxHR_ + onfile.sbxHR_);]]>
+</ioread>
+<class name="std::vector<IRPCDigi>"/>
+<class name="std::map<RPCDetId,std::vector<IRPCDigi> >"/>
+<class name="std::pair<RPCDetId,std::vector<IRPCDigi> >"/>
+<class name="MuonDigiCollection<RPCDetId,IRPCDigi>"/>
+<class name="edm::Wrapper<MuonDigiCollection<RPCDetId,IRPCDigi>>" splitLevel="0"/>
+
+<class name="edm::Wrapper<std::map <std::pair<int,int>, int> >"/> 
+<class name="RPCRawDataCounts" ClassVersion="3">
+ <version ClassVersion="3" checksum="977138550"/>
+</class>
+<class name="edm::Wrapper<RPCRawDataCounts>"/>
+
+<class name="LinkBoardElectronicIndex" ClassVersion="3">
+ <version ClassVersion="3" checksum="1528446863"/>
+</class>
+<class name="edm::Wrapper<LinkBoardElectronicIndex>"/>
+<class name="std::pair<LinkBoardElectronicIndex,int>"/>
+<class name="edm::Wrapper< std::pair<LinkBoardElectronicIndex,int> >"/>
+<class name="std::vector< std::pair<LinkBoardElectronicIndex, int> >"/> 
+<class name="edm::Wrapper< std::vector< std::pair<LinkBoardElectronicIndex, int> > >"/> 
+ <class name="RPCDigiL1Link" ClassVersion="3">
+  <version ClassVersion="3" checksum="231458210"/>
+ </class>
+ <class name="std::vector<RPCDigiL1Link>"/>
+ <class name="edm::Wrapper< std::vector<RPCDigiL1Link > >"/>
+
+<!-- StdDictionaries: class name="std::pair<unsigned int, ::uint32_t>" / -->
+<class name="std::pair<std::pair<unsigned int, ::uint32_t>, unsigned int>" />
+<class name="std::map<std::pair<unsigned int, ::uint32_t>, unsigned int>" />
+<class name="RPCAMCLinkCounters" ClassVersion="3">
+ <version ClassVersion="3" checksum="1674895127" />
+</class>
+<class name="edm::Wrapper<RPCAMCLinkCounters>" />
+
+</lcgdict>

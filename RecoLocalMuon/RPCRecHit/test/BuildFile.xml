@@ -1,0 +1,12 @@
+<use name="root"/>
+<use name="boost"/>
+<use name="CLHEP"/>
+<use name="FWCore/Framework"/>
+<use name="DataFormats/RPCRecHit"/>
+<use name="Geometry/RPCGeometry"/>
+<use name="Geometry/Records"/>
+<library file="RPCRecHitReader.cc" name="RPCRecHitReader">
+  <flags EDM_PLUGIN="1"/>
+</library>
+
+<test name="testRPCRecHitConfiguration" command="python3 ${SCRAM_TEST_PATH}/testRPCRecHitConfiguration.py"/>

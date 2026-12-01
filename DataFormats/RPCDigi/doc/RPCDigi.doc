@@ -1,0 +1,55 @@
+/*!
+\page DataFormats_RPCDigi Package DataFormats/RPCDigi
+
+\section desc Description
+This package defines detector Digi data formats for RPCs and iRPCs. The
+Phase-2 products are common inputs to offline local reconstruction and
+trigger-primitive emulation. They contain per-strip readout information,
+not reconstructed cluster positions or trigger-primitive codes.
+
+\subsection interface Public interface
+- RPCDigi and RPCDigiCollection: legacy RPC strip readout.
+- RPCDigiPhase2 and RPCDigiPhase2Collection: Phase-2 RPC strip, BX and
+  16-bin sub-BX readout.
+- IRPCDigi and IRPCDigiCollection: iRPC strip and separate HR/LR endpoint
+  16-bit coarse and 8-bit fine timing words. BX is not stored.
+- RPCDigiPhase2Time and IRPCDigiTime: helpers for decoding the stored
+  timing fields.
+
+For RPCDigiPhase2, the decoded time is
+\verbatim
+t = 25 ns * BX + (25 ns / 16) * subBX.
+\endverbatim
+
+For each IRPCDigi endpoint, the decoded time is
+\verbatim
+t_end = 2.5 ns * signedCoarse(coarse_end)
+        + (2.5 ns / 256) * fine_end.
+\endverbatim
+
+IRPCDigiTime::time() returns the mean endpoint arrival time, which still
+contains the half-strip propagation delay. Its coordinateY() method returns
+a signed along-strip distance. Paired decoding chooses the LR counter epoch nearest HR across a rollover.
+The preciseTimeHR()/preciseTimeLR() helpers retain double precision for offline
+reconstruction. The downstream consumer applies the strip geometry to obtain
+roll-local coordinates and the corrected interaction time.
+
+\subsection modules Modules
+This data-format package does not provide producer modules. Simulation
+producers are in SimMuon/RPCDigitizer. RecoLocalMuon/RPCRecHit reads the
+native Phase-2 collections for offline reconstruction.
+L1Trigger/RPCTriggerPrimitives reads the same native collections directly.
+Cluster finding and TP encoding belong to the downstream consumers.
+The iRPC coarse word currently uses the software's signed relative-time
+epoch; hardware counter alignment remains an interface convention.
+Legacy BX/sub-BX accessors are computed views, not persistent fields.
+ROOT schema version 5 reads former version 3/4 endpoint layouts through
+conversion rules.
+
+\subsection tests Unit tests and examples
+Downstream reconstruction and TP tests exercise these data formats. This
+package does not define standalone tests.
+
+<hr>
+Author: N. Amapane
+*/

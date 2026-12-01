@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.root
+*.log
+*.out
+*.err
+/workspaces/
+/output/
+/.SCRAM/
+/tmp/

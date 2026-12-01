@@ -1,0 +1,7 @@
+<use name="FWCore/Framework"/>
+<use name="FWCore/AbstractServices"/>
+<use name="SimDataFormats/GeneratorProducts"/>
+<use name="SimGeneral/HepPDTRecord"/>
+<use name="clhep"/>
+<use name="rootmath"/>
+<flags EDM_PLUGIN="1"/>
