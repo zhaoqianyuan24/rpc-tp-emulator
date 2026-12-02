@@ -24,10 +24,8 @@
     "Klajdi": "0382e4646e6c821af225bc68f9d1cee72734d7df"
   },
   "history": "Original contributor history remains in the source CMSSW repository. This repository contains a package snapshot.",
-  "compatibility": "Default direct-checkout profile: CMSSW_20_1_0_pre5. The package snapshot contains the official pre5 RandomNumberGeneratorService.cc implementation.",
-  "compatibility_sha256": {
-    "RPCTools/Simulations/doc/compat/CMSSW_20_1_0_pre5/IOMC/RandomEngine/plugins/RandomNumberGeneratorService.cc": "36f3224f8684dac8117b24a4d97a7116f0b36c4c814d77c071b93465d7d275ac"
-  },
+  "compatibility": "CMSSW_20_1_0_pre5: modified C++ packages and configuration overrides; unmodified files are provided by the CMSSW release.",
+  "compatibility_sha256": {},
   "tool_packages": {},
   "tool_source": {
     "repository": "original CMSSW14 project",
@@ -46,6 +44,22 @@
     "L1Trigger/RPCTriggerPrimitives/test/RPCTPPerformanceNtuple.cc: configurable primary selection and multi-primary truth rows",
     "EMTFTools: native package layout, named single-muon psets with 2000-event defaults",
     "Rename the installed auxiliary packages from EMTFTools to RPCTools; retain original tool-source package names in provenance.",
-    "RPCtest and EMTFtest sample workflows; ordinary particles, inverse-pT muons, stable staus and LLP decays; EMTF diagnostic ntuple using existing 40-input models."
+    "RPCtest and EMTFtest sample workflows; ordinary particles, inverse-pT muons, stable staus and LLP decays; EMTF diagnostic ntuple using existing 40-input models.",
+    "Slim configuration packages against CMSSW_20_1_0_pre5; keep RPC changes only and retain complete packages required by SCRAM."
+  ],
+  "configuration_overrides": [
+    "Configuration/Eras/python/Modifier_phase2_rpc_devel_cff.py",
+    "Configuration/PyReleaseValidation/README.md",
+    "Configuration/PyReleaseValidation/python/upgradeWorkflowComponents.py",
+    "Configuration/StandardSequences/python/DigiDM_cff.py",
+    "SimMuon/Configuration/python/SimMuon_EventContent_cff.py",
+    "SimMuon/Configuration/python/SimMuon_cff.py",
+    "SimMuon/Configuration/python/customizeMuonDigi.py"
+  ],
+  "configuration_package_initializers": [
+    "Configuration/Eras/python/__init__.py",
+    "Configuration/PyReleaseValidation/python/__init__.py",
+    "Configuration/StandardSequences/python/__init__.py",
+    "SimMuon/Configuration/python/__init__.py"
   ]
 }

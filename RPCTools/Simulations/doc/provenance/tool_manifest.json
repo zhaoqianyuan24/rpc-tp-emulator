@@ -40,7 +40,6 @@
   "RPCTools/Simulations/RPCtest/phase2/pset_SingleMuon_PosEnd_FlatPt_2To120GeV.py": "90933cef2ad0685edd97b8c9aedb54967a900db6b96d8497fb2d667fd4f0ab02",
   "RPCTools/Simulations/RPCtest/phase2/pset_SingleParticle_NegEnd_FlatPt_2To120GeV.py": "45537f3972827b33171a8c56fed3ba23138b30ad5c527126d46d43d4d943087c",
   "RPCTools/Simulations/RPCtest/phase2/pset_SingleParticle_PosEnd_FlatPt_2To120GeV.py": "955392a5d3da8e1f7f71544d7a2f12595fb9a378fddac758b74b97548c21c885",
-  "RPCTools/Simulations/doc/compat/CMSSW_20_1_0_pre5/IOMC/RandomEngine/plugins/RandomNumberGeneratorService.cc": "36f3224f8684dac8117b24a4d97a7116f0b36c4c814d77c071b93465d7d275ac",
   "RPCTools/Simulations/doc/legacy_workflow/phase2/base_singlemu_cfg.py": "44c0a7722c667799a5568ebff0adadf4bb01927db09ad3f62c66fa0f93194e7c",
   "RPCTools/Simulations/doc/legacy_workflow/phase2/singlemu_cfg.py": "892560bb52d699af0c9cef8d797f9d8025f7c1d778f29247ff5bf3911d558464",
   "RPCTools/Simulations/doc/legacy_workflow/phase2/synthetic_cfg.py": "e61637c84d53c9a09bd5ad9a4bd1950f3ee1247f4040fa31a8d5be9f77bd314b",
@@ -57,6 +56,6 @@
   "RPCTools/Simulations/scripts/inspect_sample.py": "9d89933bd2365f2e85126658f33288a11d8a3d030413b4a8797d2ab456004798",
   "RPCTools/Simulations/scripts/run_sample.py": "983f2f71b2dc863721d90a8a25b7d65fd5fd3c4ffa1037ce430b0a61f582b1e2",
   "RPCTools/Simulations/scripts/sample_status.py": "6f6533af5c8a0900feb1a1516a4765a1e796d7475bf95ce8d08e670290fd3f3c",
-  "RPCTools/Simulations/scripts/setup_cmssw.py": "f71b086124cd72cb99e51d7428368658f45a2952a30f4dcd9043f03796bab6a6",
+  "RPCTools/Simulations/scripts/setup_cmssw.py": "dc7f3b9880c4b8b496e00446e07f2966463ab3682e4f0c8f5584a53160ca00be",
   "RPCTools/Simulations/scripts/submit_samples.py": "5d5c1151dcdc73a8cb898319046b5f818f6323a2fb13fa88e0a11ca23fd1809f"
 }

@@ -9,6 +9,8 @@ CMSSW packages for RPC/iRPC digitization, offline RecHit reconstruction and TP e
 
 Use the environment and conditions configuration provided by your site. For other host operating systems, see the [CMS container instructions](https://cms-sw.github.io/singularity.html).
 
+Unmodified configuration modules are loaded from CMSSW. This repository retains the RPC configuration overrides and complete packages needed for compilation.
+
 ## Installation
 
 Run in a writable directory. Create a new CMSSW area and clone into its empty `src` directory:

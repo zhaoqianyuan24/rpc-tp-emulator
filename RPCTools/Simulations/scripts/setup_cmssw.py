@@ -63,11 +63,6 @@ for source_package, installed_package in origin.get('tool_packages', {}).items()
     for name, digest in tool_source.items():
         if name.startswith(prefix):
             expected[installed_package + '/' + name[len(prefix):]] = digest
-if a.release == 'CMSSW_20_1_0_pre5':
-    rel = 'IOMC/RandomEngine/plugins/RandomNumberGeneratorService.cc'
-    compatibility = REPO / 'RPCTools/Simulations/doc/compat' / a.release / rel
-    shutil.copy2(compatibility, area / 'src' / rel)
-    expected[rel] = sha(compatibility)
 manifest = {
     'release': a.release,
     'source_commit': origin['source_commit'],
