@@ -35,6 +35,7 @@ namespace emtf::phase2 {
     // Subsystems
     bool csc_en_;
     bool rpc_en_;
+    bool irpc_en_;
     bool gem_en_;
     bool me0_en_;
     bool ge0_en_;

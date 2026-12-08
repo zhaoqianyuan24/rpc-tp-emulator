@@ -1,4 +1,8 @@
 /**
+ * Persist RPC/iRPC TP words shared by the trigger producers and EMTF.
+ * Producers build centered iRPC words through makeIRPC; the original iRPC
+ * discriminator identifies archived floor-BX words without altering EDM layout.
+ * Time fields need decoding in their own format. isValid checks field ranges.
  * \author Qianyuan Zhao <qianyuan.zhao@cern.ch>, CERN RPC Group, Institute of High Energy Physics (IHEP).
  */
 #ifndef DataFormats_L1TMuonPhase2_RPCFirmwareCluster_h
@@ -11,6 +15,7 @@ public:
   enum DetectorType : uint8_t { kRPC = 0, kiRPC = 1 };
 
   RPCFirmwareCluster() = default;
+  // The positional constructor uses the original iRPC phase origin.
   RPCFirmwareCluster(uint32_t rawid,
                      int16_t bx,
                      uint8_t x_code,
@@ -36,6 +41,19 @@ public:
     return result;
   }
 
+  static RPCFirmwareCluster makeIRPC(uint32_t rawid,
+                                     int16_t bx,
+                                     uint8_t x_code,
+                                     uint8_t y_code,
+                                     uint8_t time_coarse,
+                                     uint8_t time_fine,
+                                     uint8_t size,
+                                     uint8_t half_chamber) {
+    RPCFirmwareCluster result(rawid, bx, x_code, y_code, time_coarse, time_fine, size, half_chamber);
+    result.detector_type_ = kCenteredIRPC;
+    return result;
+  }
+
   uint32_t rawId() const { return rawid_; }
   int16_t bx() const { return bx_; }
   uint8_t xCode() const { return x_code_; }
@@ -44,9 +62,10 @@ public:
   uint8_t timeFine() const { return time_fine_; }
   uint8_t size() const { return size_; }
   uint8_t halfChamber() const { return half_chamber_; }
-  uint8_t detectorType() const { return detector_type_; }
+  uint8_t detectorType() const { return hasCenteredIRPCBX() ? static_cast<uint8_t>(kiRPC) : detector_type_; }
   bool isRPC() const { return detector_type_ == kRPC; }
-  bool isIRPC() const { return detector_type_ == kiRPC; }
+  bool isIRPC() const { return detectorType() == kiRPC; }
+  bool hasCenteredIRPCBX() const { return detector_type_ == kCenteredIRPC; }
   uint8_t subBX() const { return time_coarse_; }
 
   bool isValid() const {
@@ -60,6 +79,7 @@ public:
   }
 
 private:
+  static constexpr uint8_t kCenteredIRPC = 2;
   uint32_t rawid_{0};
   int16_t bx_{0};
   uint8_t x_code_{0};

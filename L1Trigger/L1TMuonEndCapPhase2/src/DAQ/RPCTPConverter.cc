@@ -60,7 +60,8 @@ void RPCTPConverter::convert(const TriggerPrimitive& tp, const TPInfo& tp_info, 
   int tp_bend = 0;  // not applicable
 
   const int tp_bx = tp_info.bx;
-  const int input_bx = tp_bx - context_.config_.rpc_bx_shift_;
+  // The collector supplies a centered time word. Its BX uses the input clock before the configured shift.
+  const int input_bx = tp_data.bx;
   const float tp_time =
       tp_info.rpc_firmware
           ? (tp_rpc_type == rpc::Type::kiRPC ? irpc::decodeTPTime(input_bx, tp_info.rpc_tp_time_code)

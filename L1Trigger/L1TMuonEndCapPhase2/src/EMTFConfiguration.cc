@@ -28,6 +28,7 @@ EMTFConfiguration::EMTFConfiguration(const edm::ParameterSet& pset) {
   // Subsystems
   csc_en_ = pset.getParameter<bool>("CSCEnabled");
   rpc_en_ = pset.getParameter<bool>("RPCEnabled");
+  irpc_en_ = pset.getParameter<bool>("IRPCEnabled");
   gem_en_ = pset.getParameter<bool>("GEMEnabled");
   me0_en_ = pset.getParameter<bool>("ME0Enabled");
   ge0_en_ = pset.getParameter<bool>("GE0Enabled");

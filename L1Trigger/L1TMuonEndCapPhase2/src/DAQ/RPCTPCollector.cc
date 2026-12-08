@@ -47,20 +47,22 @@ void RPCTPCollector::collect(const edm::Event& i_event, BXTPCMap& bx_tpc_map) co
       const int strip_low = strip_offset + span.first;
       const int strip_high = strip_offset + span.second;
       const RPCDetId detid(cluster.rawId());
-      TPEntry entry(detid, RPCRecHit(detid, cluster.bx()));
+      const uint8_t word = (cluster.timeFine() << 4) | cluster.timeCoarse();
+      const auto encoded = cluster.isIRPC() && !cluster.hasCenteredIRPCBX()
+                               ? irpc::centerLegacyTPTime(cluster.bx(), word)
+                               : irpc::EncodedTPTime{cluster.bx(), word};
+      TPEntry entry(detid, RPCRecHit(detid, encoded.bx));
       auto& rpc_data = entry.tp_.accessRPCData();
       rpc_data.strip = (strip_low + strip_high) / 2;
       rpc_data.strip_low = strip_low;
       rpc_data.strip_hi = strip_high;
-      rpc_data.bx = cluster.bx();
+      rpc_data.bx = encoded.bx;
       rpc_data.valid = 1;
       entry.info_.rpc_firmware = true;
       entry.info_.rpc_cluster_size = cluster.size();
       entry.info_.rpc_x_code = cluster.xCode();
       entry.info_.rpc_y_code = cluster.yCode();
-      entry.info_.rpc_tp_time_code =
-          cluster.isRPC() ? static_cast<int>(cluster.subBX() & 0xf)
-                          : static_cast<int>(((cluster.timeFine() & 0x3) << 4) | (cluster.timeCoarse() & 0xf));
+      entry.info_.rpc_tp_time_code = encoded.code;
       tpc.push_back(entry);
     }
   } else {
@@ -100,8 +102,6 @@ void RPCTPCollector::collect(const edm::Event& i_event, BXTPCMap& bx_tpc_map) co
 
     const bool tp_is_CPPF = tp_data.isCPPF;
 
-    const int tp_bx = tp_data.bx + this->context_.config_.rpc_bx_shift_;
-
     // Check Ring
     bool tp_is_substitute = (tp_ring == 3);
 
@@ -115,6 +115,11 @@ void RPCTPCollector::collect(const edm::Event& i_event, BXTPCMap& bx_tpc_map) co
     } else {
       tp_rpc_type = rpc::Type::kRPC;
     }
+
+    if (tp_rpc_type == rpc::Type::kiRPC && !context_.config_.irpc_en_)
+      continue;
+
+    const int tp_bx = tp_data.bx + context_.config_.rpc_bx_shift_;
 
     // Short-Circuit: Skip Barrel RPC (region = 0)
     if (tp_region == 0) {

@@ -20,10 +20,11 @@ int main() {
   hits[0].setEmtfTime(8);  // ordinary RPC: 0 ns, must still be marked valid
   hits[1].setStation(3);
   hits[1].setRing(1);
-  hits[1].setEmtfTime(2 << 4);  // iRPC: 26.25 ns
+  hits[1].setEmtfTime((2 << 4) | 5);  // iRPC: 26.25 ns
   hits[2].setStation(4);
   hits[2].setRing(1);
-  hits[2].setEmtfTime((2 << 4) | 6);  // iRPC: 41.25 ns
+  hits[2].setBx(2);
+  hits[2].setEmtfTime((2 << 4) | 1);  // iRPC: 41.25 ns
 
   track_t track{};
   for (auto& mask : track.site_mask)
@@ -39,13 +40,24 @@ int main() {
   assert((x == rpcnn::TimingFeatures{0, 0, 84, 132, 1, 0, 1, 1}));
   assert((rpcnn::makeTimingFeatures(track, links, hits, 0, false) == rpcnn::TimingFeatures{}));
 
-  hits[1].setBx(-1);
-  hits[1].setEmtfTime((3 << 4) | 9);  // -0.625 ns
+  hits[1].setBx(0);
+  hits[1].setEmtfTime((3 << 4) | 4);  // -0.625 ns
   assert(rpcnn::firmwareTimeTicks(hits[1], 0) == -2);
+  for (int input_bx : {-1, 0, 1}) {
+    for (int coarse = 0; coarse < 10; ++coarse) {
+      for (int fine = 0; fine < 4; ++fine) {
+        // Decode the centered phase even when receiving it on a shifted clock.
+        constexpr int rpc_shift = 2;
+        hits[1].setBx(input_bx + rpc_shift);
+        hits[1].setEmtfTime((fine << 4) | coarse);
+        assert(rpcnn::firmwareTimeTicks(hits[1], rpc_shift) == 80 * input_bx + 8 * coarse + 2 * fine - 40);
+      }
+    }
+  }
   hits[0].setEmtfTime(7);  // -1.5625 ns
   assert(rpcnn::firmwareTimeTicks(hits[0], 0) == -5);
   hits[1].setBx(2);
-  hits[1].setEmtfTime(0);
+  hits[1].setEmtfTime(5);
   assert(rpcnn::firmwareTimeTicks(hits[1], 2) == 0);
 
   hits[1].setEmtfTime(10);

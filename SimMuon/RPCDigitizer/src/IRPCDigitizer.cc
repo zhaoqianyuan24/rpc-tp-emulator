@@ -33,22 +33,22 @@ void IRPCDigitizer::doAction(MixCollection<PSimHit>& simHits,
            "the service\n in the configuration file or remove the modules that require it.";
   }
 
-  const std::vector<const RPCRoll*>& rpcRolls = theGeometry_->rolls();
-  for (auto r = rpcRolls.begin(); r != rpcRolls.end(); r++) {
-    RPCDetId id = (*r)->id();
-    const edm::PSimHitContainer& rollSimHits = hitMap[id];
-
-    if ((*r)->isIRPC()) {
-      theRPCSim_->simulate(*r, rollSimHits, engine);
-
-      if (theNoise_) {
-        theRPCSim_->simulateNoise(*r, engine);
-      }
+  for (const auto* roll : theGeometry_->rolls()) {
+    if (!roll->isIRPC()) {
+      continue;
     }
 
-    theRPCSim_->fillDigis((*r)->id(), rpcDigis);
-    if (rpcDigiSimLink.find((theRPCSim_->rpcDigiSimLinks()).detId()) == rpcDigiSimLink.end()) {
-      rpcDigiSimLink.insert(theRPCSim_->rpcDigiSimLinks());
+    const RPCDetId id = roll->id();
+    // Simulation resets the link buffer for this roll before it is read.
+    theRPCSim_->simulate(roll, hitMap[id], engine);
+    if (theNoise_) {
+      theRPCSim_->simulateNoise(roll, engine);
+    }
+
+    theRPCSim_->fillDigis(id, rpcDigis);
+    const auto& links = theRPCSim_->rpcDigiSimLinks();
+    if (rpcDigiSimLink.find(links.detId()) == rpcDigiSimLink.end()) {
+      rpcDigiSimLink.insert(links);
     }
   }
 }

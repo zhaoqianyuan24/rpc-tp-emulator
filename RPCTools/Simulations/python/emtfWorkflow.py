@@ -2,7 +2,17 @@
 import FWCore.ParameterSet.Config as cms
 
 
-def add_emtf(process):
+def add_emtf(process, *, rpc_input='all', compare_irpc=False):
+    """Schedule EMTF on the caller-owned process after shared TP production.
+
+    The caller supplies the simulation paths and output module. A paired
+    run requires the full input for the nominal producer. Invalid selections
+    raise ValueError and framework setup errors propagate.
+    """
+    if rpc_input not in ('all', 'rpc', 'irpc', 'none'):
+        raise ValueError('rpcInput must be all, rpc, irpc, or none')
+    if compare_irpc and rpc_input != 'all':
+        raise ValueError('compareIRPC requires rpcInput=all')
     process.load('CalibMuon.CSCCalibration.CSCL1TPLookupTableEP_cff')
     process.load('L1Trigger.L1TMuonEndCapPhase2.simCscTriggerPrimitiveDigisForEMTF_cfi')
     process.load('L1Trigger.L1TGEM.simGEMDigis_cff')
@@ -21,6 +31,19 @@ def add_emtf(process):
     process.schedule.insert(len(process.schedule)-2, process.emtf_step)
     from L1Trigger.L1TMuonEndCapPhase2.customiseRPCFirmware import customise_rpc_firmware
     customise_rpc_firmware(process)
+    emtf = process.simEmtfDigisPhase2
+    input_tags = {
+        'rpc': cms.untracked.InputTag('RPCTPproducer', '', process.name_()),
+        'irpc': cms.untracked.InputTag('iRPCTPproducer', '', process.name_()),
+    }
+    if rpc_input in input_tags:
+        emtf.RPCFirmwareInput = input_tags[rpc_input]
+    if rpc_input == 'none':
+        emtf.RPCEnabled = cms.bool(False)
+    if compare_irpc:
+        process.emtfWithoutIRPC = emtf.clone(RPCFirmwareInput=input_tags['rpc'])
+        process.emtf_step += process.emtfWithoutIRPC
+        process.FEVTDEBUGoutput.outputCommands.append('keep *_emtfWithoutIRPC_*_*')
     process.FEVTDEBUGoutput.outputCommands.extend([
         'keep *_simEmtfDigisPhase2_*_*',
         'keep *_simCscTriggerPrimitiveDigisForEMTF_*_*',

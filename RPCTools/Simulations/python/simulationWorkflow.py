@@ -47,7 +47,18 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
     options.register('mass', 500.0, VarParsing.multiplicity.singleton, VarParsing.varType.float, 'Stable stau mass [GeV]')
     for name, value in [('minMassH', 20.0), ('maxMassH', 1000.0), ('minMassLLP', 10.0), ('maxMassLLP', -1.0), ('minCTau', 10.0), ('maxCTau', 5000.0)]:
         options.register(name, defaults.get(name, value), VarParsing.multiplicity.singleton, VarParsing.varType.float, 'LLP toy-gun mass [GeV] or proper decay length [mm]')
+    options.register('rpcInput', defaults.get('rpcInput', ''), VarParsing.multiplicity.singleton,
+                     VarParsing.varType.string, 'all (RPC + iRPC), rpc (RPC only), irpc (iRPC only), or none (both off)')
+    options.register('irpcEnabled', True, VarParsing.multiplicity.singleton, VarParsing.varType.bool,
+                     'Compatibility option for older EMTFtest commands')
+    options.register('compareIRPC', False, VarParsing.multiplicity.singleton, VarParsing.varType.bool,
+                     'Compare full and RPC-only inputs with the same simulated event')
     options.parseArguments()
+    if not emtf and (options.rpcInput or options.compareIRPC or not options.irpcEnabled):
+        raise ValueError('RPC input selection requires EMTFtest')
+    rpc_input = options.rpcInput or ('all' if options.irpcEnabled else 'rpc')
+    if not options.irpcEnabled and rpc_input in ('all', 'irpc'):
+        raise ValueError(f'rpcInput={rpc_input} requires irpcEnabled=true')
     cmssw_base = Path(os.environ['CMSSW_BASE']).resolve()
     if options.outdir:
         WORK = Path(options.outdir).resolve()
@@ -151,12 +162,14 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
     )
     if emtf:
         from RPCTools.Simulations.emtfWorkflow import add_emtf
-        add_emtf(process)
+        add_emtf(process, rpc_input=rpc_input, compare_irpc=options.compareIRPC)
     process.MessageLogger.cerr.FwkReport.reportEvery = 100
     with (WORK / "resolved_cfg.py").open("x") as stream:
         stream.write(process.dumpPython())
     configuration = {
         "sample_kind": sample_kind, "emtf": emtf, "rpc_nn_time_enabled": False,
+        "emtf_rpc_input": rpc_input if emtf else None,
+        "compare_irpc": options.compareIRPC,
         "events": N, "job_index": INDEX, "digitization": MODE, "endcap": options.endcap,
         "seed_base": options.seedBase, "seeds": {name: getattr(process.RandomNumberGeneratorService, name).initialSeed.value() for name in process.RandomNumberGeneratorService.parameterNames_() if hasattr(getattr(process.RandomNumberGeneratorService, name), "initialSeed")},
         "globaltag": process.GlobalTag.globaltag.value(),

@@ -267,7 +267,10 @@ public:
       const auto& roll = checkedRoll(geometry, id);
       if (tp.isIRPC()) {
         row_.first = (int(tp.xCode()) - int(tp.size()) + 1) / 2 + 48 * tp.halfChamber();
-        row_.time = emtf::phase2::irpc::decodeTPTime(tp.bx(), (tp.timeFine() << 4) | tp.timeCoarse());
+        const uint8_t word = (tp.timeFine() << 4) | tp.timeCoarse();
+        const auto centered = tp.hasCenteredIRPCBX() ? emtf::phase2::irpc::EncodedTPTime{tp.bx(), word}
+                                                     : emtf::phase2::irpc::centerLegacyTPTime(tp.bx(), word);
+        row_.time = emtf::phase2::irpc::decodeTPTime(centered.bx, centered.code);
         point(geometry, id, emtf::phase2::irpc::decodeLocalPoint(roll, tp.xCode(), tp.yCode(), 48 * tp.halfChamber()));
       } else {
         row_.time = 25. * tp.bx() + tp.subBX() * (25. / 16.) - 12.5;

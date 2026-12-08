@@ -25,7 +25,10 @@ relative to that reference, not the absolute SimHit time of flight.
 In 0.3125 ns ticks, the decoder uses:
 
 * RPC: 80*(hitBX - RPCInputBXShift) + 5*subBX - 40
-* iRPC: 80*(hitBX - RPCInputBXShift) + 8*coarse + 2*fine
+* iRPC: 80*(hitBX - RPCInputBXShift) + 8*coarse + 2*fine - 40
+
+The iRPC producer assigns the centered BX and its phase before emitting the
+TP. The collector converts archived floor-BX words at its input boundary.
 
 For the six-bit iRPC word, coarse = word & 15 and fine = (word >> 4) & 3.
 The coarse number must be in 0..9. The packed word is not a monotonic time
@@ -53,7 +56,6 @@ provide an inputs placeholder with shape [batch, 48] and the standard Identity
 output. A 40-input graph is rejected before inference. The default remains
 the existing 40-feature models.
 
-Current sector processing keeps its existing BX selection. In particular,
-regular RPC uses a centered BX convention while iRPC uses a floor convention;
-matching efficiency near BX boundaries needs separate validation. This change
-does not alter these conventions, track matching or network weights.
+For new iRPC TPs, the sector uses the BX assigned at encoding, plus the
+configured input shift. The counters and trigger timing still require
+validation against hardware.

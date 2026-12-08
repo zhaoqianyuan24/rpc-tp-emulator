@@ -72,6 +72,35 @@ The RPC workflow runs generation, Geant4, RPC/iRPC digitization, RecHit reconstr
 
 LLP options are `minMassH`, `maxMassH`, `minMassLLP`, `maxMassLLP` in GeV, and `minCTau`, `maxCTau` in mm. The flat-mass preset retains the original gun ranges (parent 20–1000 GeV; LLP 10 GeV up to half the parent mass; c-tau 10–5000 mm). For LLP samples, eta and pT cuts apply to the parent, not to each daughter.
 
+## Select RPC inputs to EMTF
+
+The iRPC TP encoder assigns each BX over a centered 25 ns interval and keeps
+the 0.625 ns time bins. The EMTF collector also accepts archived iRPC TPs
+with the previous BX convention.
+The iRPC digitizer reads SimLinks from the buffer filled for the current roll.
+
+Set `rpcInput` on an `EMTFtest` configuration. Both RPC and iRPC Digi and TP
+products are available in every mode.
+
+| `rpcInput` | EMTF input |
+| --- | --- |
+| `all` (default) | RPC and iRPC |
+| `rpc` | Ordinary RPC only |
+| `irpc` | iRPC only |
+| `none` | Neither RPC input |
+
+```bash
+cmsRun "$CMSSW_BASE/src/RPCTools/Simulations/EMTFtest/phase2/pset_SingleMuon_PosEnd_FlatPt_2To120GeV.py" rpcInput=irpc
+```
+
+To set the default for a preset, add `"rpcInput": "irpc"` to its `defaults`
+dictionary. A command-line value takes precedence. Run `cmsRun` again after
+changing a Python parameter.
+
+With `rpcInput=all`, add `compareIRPC=true` to save candidates with and without
+iRPC in the same `events.root`. See the [efficiency workflow](RPCTools/Simulations/EMTFtest/phase2/README.md)
+for sample and plotting commands.
+
 ## Output
 
 Both workflows write RPC performance trees. EMTF workflows also write `emtfPerformance/events`, `emtfPerformance/tracks` and `emtfPerformance/particles` into `performance.root`; track/gen truth matching is not applied. `features_raw` stores the saved raw EMTF features, not a finalized training tensor.
