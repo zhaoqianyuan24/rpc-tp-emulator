@@ -1,6 +1,13 @@
 # RPC/iRPC TP Emulator
 
-CMSSW packages for RPC/iRPC digitization, offline RecHit reconstruction and TP emulation.
+This repository extends CMSSW_20_1_0_pre5 with strip-by-strip geometry mapping
+and a revised iRPC digitization response. The same native RPC/iRPC digis feed
+offline RecHit reconstruction and a firmware-style TP emulator. The emulator
+reconstructs strip hits, builds clusters, and supplies encoded trigger primitives
+to the Phase-2 Endcap Muon Track Finder (EMTF).
+
+For algorithm conventions and contributor history, see the
+[implementation and provenance notes](L1Trigger/RPCTriggerPrimitives/doc/Provenance.md).
 
 ## Requirements
 
@@ -72,36 +79,98 @@ The RPC workflow runs generation, Geant4, RPC/iRPC digitization, RecHit reconstr
 
 LLP options are `minMassH`, `maxMassH`, `minMassLLP`, `maxMassLLP` in GeV, and `minCTau`, `maxCTau` in mm. The flat-mass preset retains the original gun ranges (parent 20–1000 GeV; LLP 10 GeV up to half the parent mass; c-tau 10–5000 mm). For LLP samples, eta and pT cuts apply to the parent, not to each daughter.
 
-## Select RPC inputs to EMTF
+## Plot EMTF efficiency
 
-The iRPC TP encoder assigns each BX over a centered 25 ns interval and keeps
-the 0.625 ns time bins. The EMTF collector also accepts archived iRPC TPs
-with the previous BX convention.
-The iRPC digitizer reads SimLinks from the buffer filled for the current roll.
+After `cmsenv`, generate one sample, run EMTF track finding with two input modes,
+and plot the efficiencies from the paired tracks.
 
-Set `rpcInput` on an `EMTFtest` configuration. Both RPC and iRPC Digi and TP
-products are available in every mode.
+### 1. Generate the sample
 
-| `rpcInput` | EMTF input |
+Use an `RPCtest` preset with `prepareEMTF=true`. This runs muon digitization and
+saves the RPC/iRPC, CSC, GEM and GE0 trigger inputs and generator truth in
+`events.root`. The job stops before EMTF tracking.
+
+```bash
+simdir="$CMSSW_BASE/src/RPCTools/Simulations"
+testdir="$simdir/EMTFtest/phase2"
+mkdir -p "$CMSSW_BASE/output"
+run=$(mktemp -d "$CMSSW_BASE/output/emtf_efficiency_XXXXXX")
+cmsRun "$simdir/RPCtest/phase2/pset_SingleMuon_PosEnd_FlatPt_2To120GeV.py" \
+  prepareEMTF=true outdir="$run/sample"
+```
+
+### 2. Run EMTF track finding
+
+Choose two distinct modes in `EMTF_Track_finding.py` or on the command line with
+`rpcInputA` and `rpcInputB`. Both modes use the same events, non-RPC inputs
+and 40-input EMTF model.
+
+| Mode | RPC inputs to EMTF |
 | --- | --- |
-| `all` (default) | RPC and iRPC |
+| `all` | RPC and iRPC |
 | `rpc` | Ordinary RPC only |
 | `irpc` | iRPC only |
 | `none` | Neither RPC input |
 
 ```bash
-cmsRun "$CMSSW_BASE/src/RPCTools/Simulations/EMTFtest/phase2/pset_SingleMuon_PosEnd_FlatPt_2To120GeV.py" rpcInput=irpc
+cmsRun "$testdir/EMTF_Track_finding.py" \
+  inputFiles="file:$run/sample/events.root" outputFile="$run/paired_emtf.root" \
+  rpcInputA=all rpcInputB=rpc
 ```
 
-To set the default for a preset, add `"rpcInput": "irpc"` to its `defaults`
-dictionary. A command-line value takes precedence. Run `cmsRun` again after
-changing a Python parameter.
+Use `all` vs. `rpc` for the effect of adding iRPC, `all` vs. `irpc` for
+ordinary RPC, or `all` vs. `none` for both together. Reuse the same
+`events.root` and choose a new output filename for each comparison. Existing
+`EMTFtest` samples with saved trigger inputs also work in this step.
 
-With `rpcInput=all`, add `compareIRPC=true` to save candidates with and without
-iRPC in the same `events.root`. See the [efficiency workflow](RPCTools/Simulations/EMTFtest/phase2/README.md)
-for sample and plotting commands.
+### 3. Calculate and plot efficiency
+
+Set `EMTFANALYSIS` to the path of your EMTFAnalysis checkout containing
+`src/emtf`. The launcher reads the two configurations from `paired_emtf.root`
+and uses the original efficiency selection and ROOT plotting code. See the
+[analysis setup](RPCTools/Simulations/EMTFtest/phase2/README.md) for the tested
+revision and dependencies.
+
+```bash
+export EMTFANALYSIS=/path/to/EMTFAnalysis
+bash "$testdir/run_check_emu.sh" "$EMTFANALYSIS" "$run/efficiency" \
+  --replay "$run/paired_emtf.root"
+```
+
+For a paired EDM from an earlier `compareIRPC=true` run, pass its
+`events.root` as a positional argument to the launcher. Use a new output
+directory when replotting.
+
+For the default `all` vs. `rpc` comparison:
+
+| Output under `$run/efficiency` | Contents |
+| --- | --- |
+| `with_irpc_inclusive/pt_eff_vs_eta_st2.pdf` | RPC + iRPC |
+| `without_irpc_inclusive/pt_eff_vs_eta_st2.pdf` | Ordinary RPC only |
+| `summary.json` | Ordered modes, pass counts and A minus B in percentage points, including the 1.8–2.4 interval |
+| `efficiencies.root` | Binned ROOT efficiency objects |
+
+Both figures are also written as PNG. Other pairs use their mode names
+for the output folders, for example `irpc_inclusive` and `none_inclusive`.
+In each generated station-2
+`abs(eta)` bin, the inclusive denominator counts all generated muons in the
+sample. The numerator counts events with at least one valid prompt BX 0 EMTF
+candidate in the same endcap that passes the trigger cuts. The six curves
+use L1 candidate pT thresholds of 6, 10, 20, 22, 30 and 40 GeV. The
+denominator is shared across the six inclusive curves.
+
+The inclusive curves show the trigger pass fraction for the chosen generator
+spectrum. The launcher also writes a `*_plateau` directory for each mode.
+For a threshold T, those plots select generated muons
+with pT >= T + 4 GeV in both modes, so the paired comparison uses the same
+above-threshold sample.
 
 ## Output
+
+The iRPC TP encoder assigns each BX over a centered 25 ns interval and keeps
+the 0.625 ns time bins. The EMTF collector also accepts archived iRPC TPs
+with the previous BX convention.
+The iRPC digitizer reads SimLinks from the buffer filled for the current roll.
 
 Both workflows write RPC performance trees. EMTF workflows also write `emtfPerformance/events`, `emtfPerformance/tracks` and `emtfPerformance/particles` into `performance.root`; track/gen truth matching is not applied. `features_raw` stores the saved raw EMTF features, not a finalized training tensor.
 
@@ -113,7 +182,3 @@ The output directory is printed at startup and defaults to `$CMSSW_BASE/output/<
 | `performance.root` | Performance trees under `performance/`: events, primaries, truth, digi, links, rechit, tp and calibration |
 | `configuration.json` | Sample settings, GlobalTag and random seeds |
 | `resolved_cfg.py` | Resolved CMSSW configuration |
-
-
-
-

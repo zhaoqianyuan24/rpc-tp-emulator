@@ -4,7 +4,7 @@
 set -euo pipefail
 
 if [[ $# -lt 3 || -z "${CMSSW_BASE:-}" ]]; then
-    echo "In a CMSSW runtime: bash $0 EMTFANALYSIS_DIR NEW_OUTPUT_DIR EVENTS.root [EVENTS.root ...]" >&2
+    echo "In a CMSSW runtime: bash $0 EMTFANALYSIS_DIR NEW_OUTPUT_DIR --replay PAIRED_EMTF.root [PAIRED_EMTF.root ...]" >&2
     exit 2
 fi
 

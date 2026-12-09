@@ -35,10 +35,12 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
                      VarParsing.varType.int, 'Random-seed campaign base')
     options.register(
         'digitization',
-        'muon' if emtf else 'rpc',
+        '',
         VarParsing.multiplicity.singleton,
         VarParsing.varType.string,
-        'rpc, muon or full')
+        'rpc, muon or full (default: muon when preparing EMTF inputs, rpc otherwise)')
+    options.register('prepareEMTF', False, VarParsing.multiplicity.singleton, VarParsing.varType.bool,
+                     'Save CSC, GEM and GE0/ME0 triggers for a separate EMTF tracking job')
     options.register('minPt', defaults.get('minPt', 2.0), VarParsing.multiplicity.singleton, VarParsing.varType.float, 'Minimum pT [GeV]')
     options.register('maxPt', defaults.get('maxPt', 120.0), VarParsing.multiplicity.singleton, VarParsing.varType.float, 'Maximum pT [GeV]')
     options.register('minEta', defaults.get('minEta', 1.2 if default_endcap == 'plus' else -2.4), VarParsing.multiplicity.singleton, VarParsing.varType.float, 'Minimum generator eta')
@@ -51,10 +53,8 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
                      VarParsing.varType.string, 'all (RPC + iRPC), rpc (RPC only), irpc (iRPC only), or none (both off)')
     options.register('irpcEnabled', True, VarParsing.multiplicity.singleton, VarParsing.varType.bool,
                      'Compatibility option for older EMTFtest commands')
-    options.register('compareIRPC', False, VarParsing.multiplicity.singleton, VarParsing.varType.bool,
-                     'Compare full and RPC-only inputs with the same simulated event')
     options.parseArguments()
-    if not emtf and (options.rpcInput or options.compareIRPC or not options.irpcEnabled):
+    if not emtf and (options.rpcInput or not options.irpcEnabled):
         raise ValueError('RPC input selection requires EMTFtest')
     rpc_input = options.rpcInput or ('all' if options.irpcEnabled else 'rpc')
     if not options.irpcEnabled and rpc_input in ('all', 'irpc'):
@@ -72,15 +72,16 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
         raise ValueError('Require 0 < minPt <= maxPt')
     WORK.mkdir(parents=True, exist_ok=True)
     print("Output directory:", WORK, flush=True)
-    INDEX, N, MODE = options.jobIndex, options.maxEvents, options.digitization
+    INDEX, N = options.jobIndex, options.maxEvents
+    MODE = options.digitization or ('muon' if emtf or options.prepareEMTF else 'rpc')
     if not 0 <= INDEX < 100000 or N < 1 or MODE not in ('rpc', 'muon', 'full'):
         raise ValueError('Invalid job index/events/digitization')
     if options.endcap not in ('plus', 'minus') or options.pdgId == 0:
         raise ValueError('Invalid endcap or PDG ID')
     if not options.minEta < options.maxEta:
         raise ValueError('Require minEta < maxEta')
-    if emtf and MODE == 'rpc':
-        raise ValueError('EMTF needs muon or full digitization')
+    if (emtf or options.prepareEMTF) and MODE == 'rpc':
+        raise ValueError('EMTF inputs require muon or full digitization')
     if not 1 <= options.seedBase < 800000000:
         raise ValueError('seedBase out of range')
     for name in ('events.root', 'performance.root', 'resolved_cfg.py', 'configuration.json'):
@@ -162,14 +163,22 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
     )
     if emtf:
         from RPCTools.Simulations.emtfWorkflow import add_emtf
-        add_emtf(process, rpc_input=rpc_input, compare_irpc=options.compareIRPC)
+        add_emtf(process, rpc_input=rpc_input)
+    elif options.prepareEMTF:
+        from RPCTools.Simulations.emtfWorkflow import add_emtf_inputs
+        add_emtf_inputs(process)
+        process.FEVTDEBUGoutput_step.associate(process.emtfInputTask)
     process.MessageLogger.cerr.FwkReport.reportEvery = 100
     with (WORK / "resolved_cfg.py").open("x") as stream:
         stream.write(process.dumpPython())
     configuration = {
         "sample_kind": sample_kind, "emtf": emtf, "rpc_nn_time_enabled": False,
+        "saved_emtf_inputs": emtf or options.prepareEMTF,
         "emtf_rpc_input": rpc_input if emtf else None,
-        "compare_irpc": options.compareIRPC,
+        "irpc_enabled": emtf and rpc_input in ("all", "irpc"),
+        "emtf_rpc_tp_input": (process.simEmtfDigisPhase2.RPCFirmwareInput.value()
+                              if emtf and process.simEmtfDigisPhase2.RPCEnabled.value() else None),
+        "irpc_tp_bx_convention": "centered",
         "events": N, "job_index": INDEX, "digitization": MODE, "endcap": options.endcap,
         "seed_base": options.seedBase, "seeds": {name: getattr(process.RandomNumberGeneratorService, name).initialSeed.value() for name in process.RandomNumberGeneratorService.parameterNames_() if hasattr(getattr(process.RandomNumberGeneratorService, name), "initialSeed")},
         "globaltag": process.GlobalTag.globaltag.value(),

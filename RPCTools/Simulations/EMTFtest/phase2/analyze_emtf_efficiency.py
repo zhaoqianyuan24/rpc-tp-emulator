@@ -32,6 +32,15 @@ from emtf.phase2.luts.emtf_luts import prompt_pt_emtf_lut
 from emtf.phase2.luts.model_luts import rels_model_lut
 
 MODES = ("with_irpc", "without_irpc")
+IRPC_COMPARISON = ("all", "rpc")
+MODE_TITLES = {
+    "with_irpc": "With iRPC",
+    "without_irpc": "Without iRPC",
+    "all": "RPC + iRPC",
+    "rpc": "RPC only",
+    "irpc": "iRPC only",
+    "none": "Without RPC and iRPC",
+}
 THRESHOLDS = tuple(emtf_pt_thresholds)
 REGION = "eta_st2_ge_1p2_lt_2p4"
 DEFINITION = {
@@ -103,18 +112,23 @@ def evaluate(muon, tracks, definition):
     }) for track in tracks if track.endcap == muon.endcap)
 
 
-def summary(rows, lo, hi, threshold, plateau=False):
-    """Count discordant pairs in one interval using a common denominator."""
+def summary(rows, lo, hi, threshold, plateau=False, modes=MODES):
+    """Count discordant event pairs and report the efficiency of A minus B."""
     prefix = f"{'plateau' if plateau else 'inclusive'}_{threshold}"
-    eligible = [row for row in rows if lo <= abs(row["eta_st2"]) < hi and
-                row[f"with_irpc_{prefix}"] is not None]
-    counts = Counter((row[f"with_irpc_{prefix}"], row[f"without_irpc_{prefix}"]) for row in eligible)
-    n = len(eligible)
-    on, off = counts[True, False], counts[False, True]
-    discordant = on + off
-    p = min(1., 2. * sum(math.comb(discordant, k) for k in range(min(on, off) + 1)) / 2**discordant)
-    return dict(n=n, with_irpc=counts[True, True] + on, without_irpc=counts[True, True] + off,
-                on_only=on, off_only=off, diff_pp=(100. * (on - off) / n if n else None), paired_p=p)
+    mode_a, mode_b = modes
+    field_a, field_b = f"{mode_a}_{prefix}", f"{mode_b}_{prefix}"
+    counts = Counter((row[field_a], row[field_b]) for row in rows
+                     if lo <= abs(row["eta_st2"]) < hi and row[field_a] is not None)
+    n = sum(counts.values())
+    a_only, b_only = counts[True, False], counts[False, True]
+    discordant = a_only + b_only
+    p = min(1., 2. * sum(math.comb(discordant, k) for k in range(min(a_only, b_only) + 1)) / 2**discordant)
+    only_a_key, only_b_key = ("on_only", "off_only") if modes == MODES else ("a_only", "b_only")
+    return {
+        "n": n, mode_a: counts[True, True] + a_only, mode_b: counts[True, True] + b_only,
+        only_a_key: a_only, only_b_key: b_only,
+        "diff_pp": 100. * (a_only - b_only) / n if n else None, "paired_p": p,
+    }
 
 
 def check_histograms(analyzers, rows):
@@ -186,7 +200,7 @@ def draw_original(analyzer, outdir, mode, plateau):
         label.SetNDC()
         label.SetTextAlign(31)
         label.SetTextSize(.038)
-        label.DrawLatex(.92, .375, "With iRPC" if mode == "with_irpc" else "Without iRPC")
+        label.DrawLatex(.92, .375, MODE_TITLES[mode])
         if plateau:
             label.SetTextSize(.027)
             label.DrawLatex(.92, .337, "GEN p_{T} #geq threshold + 4 GeV")
@@ -201,19 +215,55 @@ def draw_original(analyzer, outdir, mode, plateau):
         legacy.TLegend, legacy.TLine = old_legend, old_line
 
 
+def replay_pair(path):
+    """Read ordered modes and module labels from the replay file's EDM branches.
+
+    The ROOT file is opened for metadata only. Older IRPCAB files with fixed
+    labels encode the all/rpc pair. Missing or ambiguous labels raise ValueError.
+    """
+    with ROOT.TFile.Open(str(path), "READ") as root_file:
+        events = root_file.Get("Events")
+        if not events:
+            raise ValueError(f"Missing EDM Events tree in {path}")
+        labels = {
+            branch.GetName().rstrip(".").rsplit("_", 3)[1]
+            for branch in events.GetListOfBranches()
+            if branch.GetName().rstrip(".").endswith("__IRPCAB")
+        }
+    if labels == {"withIRPC", "withoutIRPC"}:
+        return IRPC_COMPARISON, ("withIRPC", "withoutIRPC")
+    selected = [
+        [(mode, label) for mode in ("all", "rpc", "irpc", "none")
+         if (label := f"emtf{side}{mode.title()}") in labels]
+        for side in "AB"
+    ]
+    if any(len(matches) != 1 for matches in selected) or selected[0][0][0] == selected[1][0][0]:
+        raise ValueError(f"Expected two distinct RPC input modes in {path}, found {sorted(labels)}")
+    (mode_a, label_a), (mode_b, label_b) = (matches[0] for matches in selected)
+    return (mode_a, mode_b), (label_a, label_b)
+
+
 def main():
     """Read the two track collections per event, validate pairs and export the results."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", nargs="*", type=Path, help="Paired EMTFtest events.root files")
     parser.add_argument("--replay", nargs="+", type=Path, default=[],
-                        help="Existing paired files with withIRPC/withoutIRPC in process IRPCAB")
+                        help="Paired ROOT files from EMTF_Track_finding.py")
     parser.add_argument("--output", type=Path, required=True, help="New directory for the efficiency outputs")
     args = parser.parse_args()
     inputs = [(p.resolve(strict=True), "DIGI", "simEmtfDigisPhase2", "emtfWithoutIRPC")
               for p in args.inputs]
-    inputs.extend((p.resolve(strict=True), "IRPCAB", "withIRPC", "withoutIRPC") for p in args.replay)
-    if not inputs:
+    if not inputs and not args.replay:
         parser.error("Supply paired EMTFtest inputs or --replay files")
+    comparison = IRPC_COMPARISON if inputs else None
+    for path in args.replay:
+        path = path.resolve(strict=True)
+        modes, labels = replay_pair(path)
+        if comparison is not None and modes != comparison:
+            parser.error(f"{path}: expected replay modes {comparison}, found {modes}")
+        comparison = modes
+        inputs.append((path, "IRPCAB", *labels))
+    modes = MODES if comparison == IRPC_COMPARISON else comparison
     output = args.output.resolve()
     source_tree = (Path(os.environ["CMSSW_BASE"]) / "src").resolve()
     if output == source_tree or source_tree in output.parents:
@@ -225,7 +275,7 @@ def main():
     ROOT.gStyle.SetOptTitle(0)
     ROOT.gStyle.SetPadGridX(0)
     ROOT.gStyle.SetPadGridY(0)
-    analyzers = {mode: legacy.PtEfficiencyAnalyzer(False, True, False) for mode in MODES}
+    analyzers = {mode: legacy.PtEfficiencyAnalyzer(False, True, False) for mode in modes}
     format_checks = Counter()
     rows = []
     event_ids = set()
@@ -244,7 +294,7 @@ def main():
             muon = muon_from_edm(muons[0])
             row = dict(zip(("run", "lumi", "event"), event_id))
             row.update(pt=muon.pt, eta_gen=muon.eta_gen, eta_st2=muon.eta_st2)
-            for mode, label in zip(MODES, labels):
+            for mode, label in zip(modes, labels):
                 tracks = tuple(tracks_from_edm(event, label, process, format_checks))
                 analyzers[mode].process_entry(SimpleNamespace(muons=(muon,), emtf_tracks=tracks))
                 for (threshold, plateau), definition in DEFINITION.items():
@@ -256,12 +306,12 @@ def main():
         raise ValueError("No events in the paired input files")
     check_histograms(analyzers, rows)
 
-    results = {}
+    results = {"comparison": dict(zip("AB", comparison))}
     intervals = ((1.2, 2.4), (1.8, 2.4), (1.8, 2.0), (2.0, 2.2), (2.2, 2.4))
     for plateau in (False, True):
         results["plateau" if plateau else "inclusive"] = {
             str(threshold): {
-                f"{lo:.2f}-{hi:.2f}": summary(rows, lo, hi, threshold, plateau)
+                f"{lo:.2f}-{hi:.2f}": summary(rows, lo, hi, threshold, plateau, modes)
                 for lo, hi in intervals
             } for threshold in THRESHOLDS
         }
