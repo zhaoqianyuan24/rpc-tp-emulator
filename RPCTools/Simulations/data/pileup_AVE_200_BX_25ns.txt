@@ -1,0 +1,52 @@
+# Phase-2 minbias GEN-SIM used as pileup input for AVE_200_BX_25ns.
+# Dataset: /store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1
+# 47 files, 21000 events each (~987k events). Read at configuration time;
+# CMSSW re-samples the files when they are exhausted, so this list only
+# bounds the number of DISTINCT pileup events, not the run length.
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/03ce53f4-c054-4850-819c-347a29397e09.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/044be4d5-2fdb-48e8-92e1-d1555e111959.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/0627c459-0635-44cd-866f-b3d555e799f5.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/1311fa85-13ef-4076-ab6a-6262113f0e55.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/135ec72e-ee4b-4786-9ed0-affc2a4544f3.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/13e14fa0-9244-418f-a0a6-da369fd28f35.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/147e9577-7aa4-4924-952d-b4b426cc95fe.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/14fdca2b-7513-4b94-9a27-cdeb354148ba.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/1735b01a-f984-4a71-8785-0be2a7c2508d.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/21961c4f-fe35-445d-9a8e-2e4a79048473.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/24186fd0-3979-40b6-97bf-3a32f837a5fe.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/35aac5da-5be7-4f25-8916-7abee85e2931.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/3c66c4b0-e256-44d7-8190-226ae315768b.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/405a9b2e-e23b-4371-95b7-cc10ab999d10.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/43f49799-1cce-46a0-985d-ec69662f126d.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/46031594-29e4-4f4c-bd3a-42b953f748cf.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/49bf8d42-3403-4526-bb13-a8192c9a4cef.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/4f8e0e1c-9a72-4caf-8542-08172508dbb4.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/5187b37d-647b-43f9-9422-1245d40e6958.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/565228ca-fce9-4839-9665-57aaf15769d1.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/598fbe8a-3816-47fe-a40e-4a112e329d89.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/5e5d7060-785e-4e8a-a886-a9c5d9667fb5.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/65a9dd5c-ad23-4081-a056-4cc71aeb1939.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/66c88cd4-8599-4e3c-ac3a-58aaf6cbf6b6.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/765bc881-bb9c-4921-8244-73811c98d61d.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/7c6f19e3-249f-4dae-b5fd-f0aadf4bcab8.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/7da3e8f0-a69b-46ce-a7ff-89570b3854d7.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/7dc79e2a-880f-4656-82f5-4999e09f5738.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/80061a60-b29d-48a6-af27-d744f0ab0ae8.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/855c4ca9-2e82-4280-876d-897354ff5f53.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/87774ae6-b337-4e66-986f-7ce6c1e03026.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/8acef424-a0e0-4a41-b5ba-be52e42b9b57.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/94bbccbf-7e86-492d-a9a1-2e228799b88e.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/973a40ab-2db1-4238-bccd-565780d03dd0.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/bc06a3f1-bc01-4637-a2f7-e801cf3c0a52.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/c9580331-78bb-4a10-9b55-9f9e74b02531.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/cba1cf12-4dfa-455e-a74b-6470ce5c4a1d.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/d1181327-aad5-4659-a01f-d1ebfeb48b35.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/d2e4f542-24ef-4080-9af7-8feddb395ed8.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/d48f6131-e934-4230-a65d-d8353c5c12dd.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/d4e112fe-b58d-41df-8c54-bf07593c928c.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/db15d0f4-6175-4586-813f-95108de01f5b.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/db7227fd-2713-41fb-828e-a249ff5f686c.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/e011a743-fd32-4472-95b5-a934d1c2dd15.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/e25805c9-bad6-4c0f-b5b8-b60482d9fafd.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/e25cd4fc-f8ea-451e-9c08-5f55a6da658a.root
+file:/eos/cms/store/mc/Phase2Fall26GS/MinBias_TuneCP5_14TeV-pythia8/GEN-SIM/200X_mcRun4_realistic_v1-v1/2520000/f2927981-3acd-48c1-90ea-e5f2819e0a9b.root

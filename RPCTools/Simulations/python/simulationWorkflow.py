@@ -1,6 +1,7 @@
 """Single-muon GEN/SIM, native RPC/iRPC Digi, RecHit and TP workflow."""
 
-def make_process(default_endcap, default_job_index, sample_name, sample_kind="muon", emtf=False, defaults=None):
+def make_process(default_endcap, default_job_index, sample_name, sample_kind="muon", emtf=False, defaults=None,
+                 pileup=None):
     import json
     import os
     import runpy
@@ -145,6 +146,13 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
         process.FEVTDEBUGoutput.outputCommands = compact_commands
     else:
         process.FEVTDEBUGoutput.outputCommands.extend(list(compact_commands)[1:])
+    if pileup:
+        # Attach pileup once the digitisation path and the output content are
+        # final (so addPileupInfo lands in the right Path and is persisted),
+        # but before the configuration snapshot below.
+        from RPCTools.Simulations.pileup import configure_pileup, attach_pileup_summary
+        configure_pileup(process, pileup)
+        attach_pileup_summary(process)
     process.schedule = cms.Schedule(
         process.generation_step, process.genfiltersummary_step, process.simulation_step,
         process.digitisation_step, process.performance_step, process.endjob_step, process.FEVTDEBUGoutput_step,
@@ -153,10 +161,14 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
         from RPCTools.Simulations.emtfWorkflow import add_emtf
         add_emtf(process)
     process.MessageLogger.cerr.FwkReport.reportEvery = 100
+    from RPCTools.Simulations.pileup import describe as describe_pileup
+    pileup_settings = describe_pileup(process) if pileup else {"pileup": "NoPileUp"}
     with (WORK / "resolved_cfg.py").open("x") as stream:
         stream.write(process.dumpPython())
     configuration = {
         "sample_kind": sample_kind, "emtf": emtf, "rpc_nn_time_enabled": False,
+        "pileup_requested": pileup,
+        "pileup_settings": pileup_settings,
         "events": N, "job_index": INDEX, "digitization": MODE, "endcap": options.endcap,
         "seed_base": options.seedBase, "seeds": {name: getattr(process.RandomNumberGeneratorService, name).initialSeed.value() for name in process.RandomNumberGeneratorService.parameterNames_() if hasattr(getattr(process.RandomNumberGeneratorService, name), "initialSeed")},
         "globaltag": process.GlobalTag.globaltag.value(),
