@@ -64,6 +64,9 @@ For strip length L_i, local-y height H_i and signal speed v, the paired-endpoint
 
 The endpoint orientation remains an explicit configuration convention. The TP time is decoded as
 
-    t_TP = 25 ns * BX + 2.5 ns * coarse + 0.625 ns * fine
+    t_TP = 25 ns * BX + 2.5 ns * coarse + 0.625 ns * fine - 12.5 ns
 
+The iRPC TP producer assigns BX using the interval [-12.5, 12.5) ns around each
+25 ns clock center. The 0.625 ns floor grid is preserved. The EDM discriminator
+identifies centered iRPC words and lets consumers normalize archived words.
 The iRPC in-BX coarse range is 0..9, and fine is 0..3. Ordinary RPC uses a separate 16-bin sub-BX format. Geometry-based LUT approximations, counter epochs, channel mapping, TP size/x codes, and EMTF capacity/BX alignment still require hardware/interface validation. No bit-for-bit agreement with FPGA or detector-data performance is claimed.

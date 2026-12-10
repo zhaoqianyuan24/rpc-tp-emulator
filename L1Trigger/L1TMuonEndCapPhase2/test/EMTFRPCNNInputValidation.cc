@@ -36,10 +36,11 @@ public:
     hits[0].setEmtfTime(8);  // RPC, 0 ns
     hits[1].setStation(3);
     hits[1].setRing(1);
-    hits[1].setEmtfTime(2 << 4);  // iRPC, 26.25 ns
+    hits[1].setEmtfTime((2 << 4) | 5);  // iRPC, 26.25 ns
     hits[2].setStation(4);
     hits[2].setRing(1);
-    hits[2].setEmtfTime((2 << 4) | 6);  // iRPC, 41.25 ns
+    hits[2].setBx(2);
+    hits[2].setEmtfTime((2 << 4) | 1);  // iRPC, 41.25 ns
 
     track_t track{};
     track.valid = 1;

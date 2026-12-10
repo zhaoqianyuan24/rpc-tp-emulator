@@ -1,4 +1,7 @@
 /**
+ * Decode firmware TP timing for EMTF feature building. Uses attached hit indices
+ * and the receiver configuration; returns integer ticks and validity flags, and
+ * throws on malformed words or associations. BX regrouping belongs to the collector.
  * \author Qianyuan Zhao <qianyuan.zhao@cern.ch>, CERN RPC Group, Institute of High Energy Physics (IHEP).
  */
 #ifndef L1Trigger_L1TMuonEndCapPhase2_RPCNNFeatureUtils_h
@@ -18,6 +21,7 @@ namespace emtf::phase2::rpcnn {
   constexpr int kTimingInputs = 2 * kTimingStations;
   using TimingFeatures = std::array<int, kTimingInputs>;
 
+  // Phase words use centered BX and the input clock before the receiver shift.
   inline int firmwareTimeTicks(const EMTFHit& hit, int rpc_bx_shift) {
     const int word = hit.emtfTime();
     const bool is_irpc = hit.station() >= 3 && hit.ring() == 1;
@@ -29,7 +33,7 @@ namespace emtf::phase2::rpcnn {
       if (word < 0 || word > 63 || coarse > 9) {
         throw cms::Exception("InvalidRPCTiming") << "Invalid iRPC TP time word " << word;
       }
-      ticks += 8 * coarse + 2 * fine;
+      ticks += 8 * coarse + 2 * fine - 40;
     } else {
       if (word < 0 || word > 15) {
         throw cms::Exception("InvalidRPCTiming") << "Invalid RPC TP time word " << word;

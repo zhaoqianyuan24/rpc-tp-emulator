@@ -99,14 +99,14 @@ namespace {
         if (count >= irpc_max_clusters_per_roll_bx)
           continue;
         ++count;
-        output.emplace_back(rawid,
-                            encoded_time.bx,
-                            x_code,
-                            y_code,
-                            static_cast<uint8_t>(encoded_time.code & 0xf),
-                            static_cast<uint8_t>((encoded_time.code >> 4) & 0x3),
-                            static_cast<uint8_t>(end - begin),
-                            sorted.front().partition);
+        output.push_back(RPCFirmwareCluster::makeIRPC(rawid,
+                                                      encoded_time.bx,
+                                                      x_code,
+                                                      y_code,
+                                                      encoded_time.code & 0xf,
+                                                      (encoded_time.code >> 4) & 0x3,
+                                                      end - begin,
+                                                      sorted.front().partition));
       } else {
         const auto& earliest =
             *std::min_element(sorted.begin() + begin, sorted.begin() + end, [](const T& a, const T& b) {

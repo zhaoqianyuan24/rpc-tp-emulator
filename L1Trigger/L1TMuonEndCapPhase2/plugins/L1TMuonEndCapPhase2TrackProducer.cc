@@ -35,6 +35,7 @@ void L1TMuonEndCapPhase2TrackProducer::fillDescriptions(edm::ConfigurationDescri
   // Enable Subdetectors
   desc.add<bool>("CSCEnabled", true);
   desc.add<bool>("RPCEnabled", true);
+  desc.add<bool>("IRPCEnabled", true)->setComment("Accept iRPC inputs when RPC input is enabled.");
   desc.add<bool>("GEMEnabled", true);
   desc.add<bool>("ME0Enabled", true);
   desc.add<bool>("GE0Enabled", false);
@@ -46,6 +47,8 @@ void L1TMuonEndCapPhase2TrackProducer::fillDescriptions(edm::ConfigurationDescri
 
   desc.add<int>("CSCInputBXShift", -8);
   desc.add<int>("RPCInputBXShift", 0);
+  desc.addOptional<bool>("IRPCInputBXCentering")
+      ->setComment("Obsolete configuration field. The TP format specifies its phase origin.");
   desc.add<int>("GEMInputBXShift", 0);
   desc.add<int>("ME0InputBXShift", -8);
 

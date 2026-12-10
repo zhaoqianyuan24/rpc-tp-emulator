@@ -32,7 +32,8 @@ simEmtfDigisMCPhase2 = cms.EDProducer(
 
     # Run with CSC, RPC, GEM
     CSCEnabled = cms.bool(True),  # Use CSC LCTs from the MPCs in track-building
-    RPCEnabled = cms.bool(True),  # Use clustered RPC hits from CPPF in track-building
+    RPCEnabled = cms.bool(True),  # Use clustered RPC hits in track-building
+    IRPCEnabled = cms.bool(True),
     GEMEnabled = cms.bool(True),  # Use hits from GEMs in track-building
     ME0Enabled = cms.bool(True),
     GE0Enabled = cms.bool(False),

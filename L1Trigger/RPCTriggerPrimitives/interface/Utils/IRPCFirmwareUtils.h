@@ -30,6 +30,7 @@ namespace emtf::phase2::irpc {
   constexpr double kHalfTdcFineTickNs = kTdcFineTickNs / 2.;
   constexpr int32_t kHalfTicksPerTPBin = 128;
   constexpr int32_t kTPBinsPerBX = 40;
+  constexpr int32_t kTPBinsPerHalfBX = kTPBinsPerBX / 2;
 
   struct TdcTime {
     uint16_t coarse;
@@ -94,7 +95,7 @@ namespace emtf::phase2::irpc {
 
   // A reconstructed TP time uses a 25 ns BX and a 6-bit in-BX word:
   // four coarse bits count 2.5 ns within the BX and two fine bits count
-  // 0.625 ns. Determine BX before truncating the full time.
+  // 0.625 ns. The phase begins 12.5 ns before the BX center.
   struct EncodedTPTime {
     int bx;
     uint8_t code;
@@ -107,15 +108,28 @@ namespace emtf::phase2::irpc {
     return quotient - (remainder < 0 ? 1 : 0);
   }
 
-  // The half-tick input keeps the exact division by two of the two endpoints.
-  // A BX contains 40 TP bins and one 0.625 ns TP bin is 128 half ticks.
-  inline EncodedTPTime encodeTPTimeHalfTicks(int32_t half_ticks) {
-    const int32_t tp_bins = floorDivide(half_ticks, kHalfTicksPerTPBin);
+  inline EncodedTPTime packShiftedTPBins(int32_t tp_bins) {
     const int32_t bx = floorDivide(tp_bins, kTPBinsPerBX);
     const int32_t within_bx = tp_bins - bx * kTPBinsPerBX;
     const auto coarse = static_cast<uint8_t>(within_bx / 4);
     const auto fine = static_cast<uint8_t>(within_bx % 4);
     return {static_cast<int>(bx), static_cast<uint8_t>((fine << 4) | coarse)};
+  }
+
+  // 12.5 ns is exactly 20 bins, so relocating the BX boundary preserves the
+  // original 0.625 ns floor grid and its decoded times.
+  inline EncodedTPTime encodeTPTimeHalfTicks(int32_t half_ticks) {
+    return packShiftedTPBins(floorDivide(half_ticks, kHalfTicksPerTPBin) + kTPBinsPerHalfBX);
+  }
+
+  constexpr int32_t tpPhaseBins(uint8_t code) { return 4 * (code & 0xf) + ((code >> 4) & 0x3); }
+
+  // Archived words store phase from the clock boundary. Move the origin
+  // once, at the input boundary, before downstream code interprets the word.
+  inline EncodedTPTime centerLegacyTPTime(int bx, uint8_t code) {
+    auto centered = packShiftedTPBins(tpPhaseBins(code) + kTPBinsPerHalfBX);
+    centered.bx += bx;
+    return centered;
   }
 
   // Pack coarse/fine fields literally; the caller must already have converted
@@ -192,7 +206,7 @@ namespace emtf::phase2::irpc {
 
   // The coarse field is the 2.5 ns count within this BX (0..9).
   inline double decodeTPTime(int bx, uint8_t code) {
-    return 25. * bx + (code & 0xf) * 2.5 + ((code >> 4) & 0x3) * 0.625;
+    return 25. * bx + 0.625 * (tpPhaseBins(code) - kTPBinsPerHalfBX);
   }
 
   // Geometry-based y reconstruction using the same HR-minus-LR algorithm.

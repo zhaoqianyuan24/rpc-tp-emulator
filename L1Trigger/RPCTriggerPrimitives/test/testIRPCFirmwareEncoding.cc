@@ -96,41 +96,57 @@ int main() {
     require(std::abs(dt - (ta - tb)) < 0.1661, "time difference across coarse/fine wraps");
     const auto encoded = encodeTPTimeHalfTicks(static_cast<int32_t>(std::floor(ta / kHalfTdcFineTickNs)));
     const double expected = 0.625 * std::floor(ta / 0.625);
-    require(encoded.bx == static_cast<int>(std::floor(ta / 25.)) && (encoded.code & 0xf) < 10 &&
+    require(encoded.bx == static_cast<int>(std::floor((ta + 12.5) / 25.)) && (encoded.code & 0xf) < 10 &&
                 std::abs(decodeTPTime(encoded.bx, encoded.code) - expected) < 1.e-9,
             "TP BX/coarse/fine are consistently encoded across BX boundaries");
+  }
+  for (int bx : {-2, -1, 0, 1, 2}) {
+    for (int phase = 0; phase < kTPBinsPerBX; ++phase) {
+      const auto old_word = static_cast<uint8_t>(((phase % 4) << 4) | (phase / 4));
+      const auto converted = centerLegacyTPTime(bx, old_word);
+      const double old_time = 25. * bx + 0.625 * phase;
+      require(decodeTPTime(converted.bx, converted.code) == old_time,
+              "archived phase conversion preserves decoded time");
+      const auto centered = encodeTPTimeHalfTicks((bx * kTPBinsPerBX + phase) * kHalfTicksPerTPBin);
+      require(centered.bx == converted.bx && centered.code == converted.code,
+              "new and archived words produce the same centered representation");
+    }
   }
   require(packTPTime(0xAB, 0xC0) == 0x3B, "TP two-bit fine packing");
   require(packTPTime(0xAB, 0xBF) == 0x2B, "TP high-two-bit fine packing");
 
   // Averaging must precede TP truncation, including half-raw-tick values.
-  require(packTPMeanTime(0, 0, 0, 127) == 0, "mean just below 0.625 ns floors down without intermediate rounding");
-  require(packTPMeanTime(0, 1, 0, 127) == 0x10, "mean exactly at 0.625 ns");
-  require(packTPMeanTime(0xffff, 255, 0, 0) == 0x39, "negative half-tick floors to minus 0.625 ns");
-  require(packTPMeanTime(0, 255, 1, 1) == 1, "HR/LR mean carries into coarse time");
-  require(packTPMeanTime(15, 255, 16, 1) == 6, "40 ns becomes BX 1 plus 15 ns");
+  require(packTPMeanTime(0, 0, 0, 127) == 5, "mean just below 0.625 ns floors down without intermediate rounding");
+  require(packTPMeanTime(0, 1, 0, 127) == 0x15, "mean exactly at 0.625 ns");
+  require(packTPMeanTime(0xffff, 255, 0, 0) == 0x34, "negative half-tick floors to minus 0.625 ns");
+  require(packTPMeanTime(0, 255, 1, 1) == 6, "HR/LR mean carries into coarse time");
+  require(packTPMeanTime(15, 255, 16, 1) == 1, "40 ns becomes BX 2 with centered coarse 1");
   struct TimeCase {
     double time;
     int bx;
     int coarse;
     int fine;
   };
-  for (const TimeCase c : {TimeCase{-25., -1, 0, 0},
-                           {-0.001, -1, 9, 3},
-                           {0., 0, 0, 0},
-                           {24.375, 0, 9, 3},
-                           {25., 1, 0, 0},
-                           {26.25, 1, 0, 2},
-                           {40., 1, 6, 0},
-                           {41.25, 1, 6, 2},
-                           {46.25, 1, 8, 2},
-                           {49.999, 1, 9, 3},
-                           {50., 2, 0, 0},
-                           {81.25, 3, 2, 2}}) {
+  for (const TimeCase c : {TimeCase{-25., -1, 5, 0},
+                           {-12.5001, -1, 9, 3},
+                           {-12.5, 0, 0, 0},
+                           {-0.001, 0, 4, 3},
+                           {0., 0, 5, 0},
+                           {12.4999, 0, 9, 3},
+                           {12.5, 1, 0, 0},
+                           {24.375, 1, 4, 3},
+                           {25., 1, 5, 0},
+                           {26.25, 1, 5, 2},
+                           {40., 2, 1, 0},
+                           {41.25, 2, 1, 2},
+                           {46.25, 2, 3, 2},
+                           {49.999, 2, 4, 3},
+                           {50., 2, 5, 0},
+                           {81.25, 3, 7, 2}}) {
     const auto encoded = encodeTPTimeHalfTicks(static_cast<int32_t>(std::floor(c.time / kHalfTdcFineTickNs)));
     require(encoded.bx == c.bx && (encoded.code & 0xf) == c.coarse && ((encoded.code >> 4) & 3) == c.fine &&
                 std::abs(decodeTPTime(encoded.bx, encoded.code) - 0.625 * std::floor(c.time / 0.625)) < 1.e-9,
-            "BX/coarse/fine round trip at 25 ns and 40 ns boundaries");
+            "BX/coarse/fine round trip at centered boundaries");
   }
   require(hrlrTimeSumTicks(0xffff, 255, 0, 1) == 0, "signed endpoint times cancel across zero");
   require(hrlrTimeSumTicks(0x7fff, 255, 0x8000, 0) == 16777215,
@@ -138,11 +154,10 @@ int main() {
   require(hrlrTimeSumTicks(0xffff, 255, 0, 0) == -1, "two ends unwrap around the unsigned 24-bit counter rollover");
   require(quantizePropagationDelayTicks(2.5) == 256, "propagation calibration uses endpoint fine ticks");
   require(correctedMeanTimeHalfTicks(0, 0, 0, 1, 0) == 1, "odd endpoint sum retains a half-fine-tick");
-  require(encodeTPTimeHalfTicks(5120).bx == 1 && (encodeTPTimeHalfTicks(5120).code & 0xf) == 0,
-          "exactly 25 ns starts the next BX");
-  require(encodeTPTimeHalfTicks(8448).bx == 1 && (encodeTPTimeHalfTicks(8448).code & 0xf) == 6 &&
-              (encodeTPTimeHalfTicks(8448).code >> 4) == 2,
-          "41.25 ns is BX 1, coarse 6, fine 2");
+  require(encodeTPTimeHalfTicks(2559).bx == 0 && encodeTPTimeHalfTicks(2560).bx == 1,
+          "exactly +12.5 ns starts BX 1");
+  require(encodeTPTimeHalfTicks(-2561).bx == -1 && encodeTPTimeHalfTicks(-2560).bx == 0,
+          "exactly -12.5 ns starts BX 0");
 
   // Raw endpoint words retain half-strip propagation; correct it before
   // earliest-strip selection and before the final 0.625 ns floor.
@@ -157,7 +172,7 @@ int main() {
       const int32_t corrected = correctedMeanTimeHalfTicks(hr.coarse, hr.fine, lr.coarse, lr.fine, delay_ticks);
       const double quantized_delay = delay_ticks * kTdcFineTickNs / 2.;
       const double expected = 0.625 * std::floor((mean - quantized_delay) / 0.625);
-      const int bx = static_cast<int>(std::floor((mean - quantized_delay) / 25.));
+      const int bx = static_cast<int>(std::floor((mean - quantized_delay + 12.5) / 25.));
       require(std::abs(decodeTPTime(bx, packTPMeanTime(hr.coarse, hr.fine, lr.coarse, lr.fine, delay_ticks)) -
                        expected) < 1.e-9 &&
                   encodeTPTimeHalfTicks(corrected).bx == bx,
@@ -180,7 +195,7 @@ int main() {
     const double quantized_mean =
         hrlrTimeSumTicks(hr.coarse, hr.fine, lr.coarse, lr.fine) * (kTdcCoarseWidthNs / (2 * kTdcFineBins));
     const double expected = 0.625 * std::floor(quantized_mean / 0.625);
-    const int bx = static_cast<int>(std::floor(quantized_mean / 25.));
+    const int bx = static_cast<int>(std::floor((quantized_mean + 12.5) / 25.));
     require(std::abs(decodeTPTime(bx, packTPMeanTime(hr.coarse, hr.fine, lr.coarse, lr.fine)) - expected) < 1.e-9,
             "two-ended TP time floors correctly across BX and phase boundaries");
     const auto center = quantizeTdcTime(mean_time);
@@ -190,7 +205,10 @@ int main() {
   }
 
   RPCFirmwareCluster cluster(123, 0, 5, 6, 9, 2, 3, 1);
-  require(cluster.isValid(), "valid firmware cluster");
+  require(cluster.isValid() && !cluster.hasCenteredIRPCBX(), "valid archived iRPC cluster");
+  const auto centered = RPCFirmwareCluster::makeIRPC(123, 0, 5, 6, 4, 2, 3, 1);
+  require(centered.isValid() && centered.hasCenteredIRPCBX() && centered.detectorType() == cluster.detectorType(),
+          "centered format retains its logical detector type");
   for (int coarse = 0; coarse < 16; ++coarse) {
     for (int fine = 0; fine < 4; ++fine) {
       const RPCFirmwareCluster candidate(123, 0, 2, 0, coarse, fine, 1, 0);
