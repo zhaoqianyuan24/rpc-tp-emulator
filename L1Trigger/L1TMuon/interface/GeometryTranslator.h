@@ -33,7 +33,6 @@ namespace edm {
 class DTGeometry;
 class CSCGeometry;
 class CSCLayer;
-class RPCFirmwareCluster;
 class RPCGeometry;
 class GEMGeometry;
 class ME0Geometry;
@@ -53,12 +52,9 @@ namespace L1TMuon {
     double calculateGlobalPhi(const TriggerPrimitive&) const;
     double calculateBendAngle(const TriggerPrimitive&) const;
 
+    // Borrow a TP after checkAndUpdateGeometry(). Return its global position in cm without changing state.
+    // Missing firmware roll geometry or invalid codes raise cms::Exception. Legacy subsystem rules still apply.
     GlobalPoint getGlobalPoint(const TriggerPrimitive&) const;
-
-    // Borrow a current RPC/iRPC word for this call to retain its half-strip and roll or segment precision.
-    // Return a global point in cm by value. Invalid words or missing rolls raise cms::Exception.
-    // Requires updated geometry and does not modify the word or the translator.
-    GlobalPoint getGlobalPoint(const RPCFirmwareCluster& cluster) const;
 
     void checkAndUpdateGeometry(const edm::EventSetup&);
 

@@ -1,4 +1,10 @@
+// TriggerPrimitive constructors copy detector inputs for the muon trigger without owning EDM products.
+// Use unshifted BX and ns. Propagate invalid firmware words to the collector and leave geometry to the translator.
 #include "L1Trigger/L1TMuon/interface/MuonTriggerPrimitive.h"
+
+#include "DataFormats/L1TMuonPhase2/interface/RPCFirmwareCluster.h"
+#include "FWCore/Utilities/interface/Exception.h"
+#include "L1Trigger/RPCTriggerPrimitives/interface/Utils/IRPCFirmwareUtils.h"
 
 // Muon primitive digi types
 #include "DataFormats/L1DTTrackFinder/interface/L1MuDTChambPhDigi.h"
@@ -150,6 +156,34 @@ TriggerPrimitive::TriggerPrimitive(const CSCDetId& detid, const CSCCorrelatedLCT
 
 // _____________________________________________________________________________
 // Constructors from RPC data
+TriggerPrimitive::TriggerPrimitive(const RPCDetId& detid, const RPCFirmwareCluster& tp)
+    : _id(detid), _subsystem(L1TMuon::kRPC), _eta(0.), _phi(0.), _rho(0.), _theta(0.) {
+  const bool is_irpc = detid.station() >= 3 && detid.ring() == 1;
+  if (!tp.isValid() || detid.rawId() != tp.rawId() || detid.region() == 0 || is_irpc != tp.isIRPC())
+    throw cms::Exception("InvalidRPCTP") << "Cannot build RPCData for DetId " << detid.rawId()
+                                         << " from invalid or mismatched firmware TP for DetId " << tp.rawId();
+
+  calculateGlobalSector(detid, _globalsector, _subsector);
+  const auto [first, last] = tp.stripRange();
+  _rpc.strip = (first + last) / 2;
+  _rpc.strip_low = first;
+  _rpc.strip_hi = last;
+  _rpc.bx = tp.bx();
+  _rpc.valid = 1;
+  _rpc.firmware = is_irpc ? RPCData::Firmware::kiRPC : RPCData::Firmware::kRPC;
+  _rpc.x_code = tp.xCode();
+  _rpc.y_code = tp.yCode();
+  // GeometryTranslator supplies physical positions later. Keep the RPCDigi convention for absent coordinates.
+  _rpc.x = _rpc.y = -999999.f;
+  if (is_irpc) {
+    _rpc.time_code = emtf::phase2::irpc::packTPTimeFields(tp.timeCoarse(), tp.timeFine());
+    _rpc.time = emtf::phase2::irpc::decodeTPTime(_rpc.bx, _rpc.time_code);
+  } else {
+    _rpc.time_code = tp.subBX();
+    _rpc.time = 25. * _rpc.bx + (_rpc.time_code - 8) * (25. / 16.);
+  }
+}
+
 TriggerPrimitive::TriggerPrimitive(const RPCDetId& detid, const RPCDigi& digi) : _id(detid), _subsystem(L1TMuon::kRPC) {
   calculateGlobalSector(detid, _globalsector, _subsector);
   _eta = 0.;
@@ -338,6 +372,8 @@ bool TriggerPrimitive::operator==(const TriggerPrimitive& tp) const {
               this->_rpc.valid == tp._rpc.valid && isclose(this->_rpc.x, tp._rpc.x) &&  // floating-point
               isclose(this->_rpc.y, tp._rpc.y) &&                                       // floating-point
               isclose(this->_rpc.time, tp._rpc.time) &&                                 // floating-point
+              this->_rpc.firmware == tp._rpc.firmware && this->_rpc.x_code == tp._rpc.x_code &&
+              this->_rpc.y_code == tp._rpc.y_code && this->_rpc.time_code == tp._rpc.time_code &&
               this->_rpc.isCPPF == tp._rpc.isCPPF && this->_id == tp._id && this->_subsystem == tp._subsystem &&
               this->_globalsector == tp._globalsector && this->_subsector == tp._subsector);
     case kGEM:
@@ -486,6 +522,11 @@ void TriggerPrimitive::print(std::ostream& out) const {
       out << "Local y       : " << _rpc.y << std::endl;
       out << "Time          : " << _rpc.time << std::endl;
       out << "IsCPPF        : " << _rpc.isCPPF << std::endl;
+      if (_rpc.firmware != RPCData::Firmware::kNone) {
+        out << "Firmware      : " << (_rpc.firmware == RPCData::Firmware::kiRPC ? "iRPC" : "RPC") << std::endl;
+        out << "X, Y, time    : " << int(_rpc.x_code) << ", " << int(_rpc.y_code) << ", " << int(_rpc.time_code)
+            << std::endl;
+      }
       break;
     case kGEM:
       out << detId<GEMDetId>() << std::endl;

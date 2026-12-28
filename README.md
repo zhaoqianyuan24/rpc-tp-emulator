@@ -196,9 +196,12 @@ code 96 marks the gap between strips 48 and 49.
 For iRPC, the 5-bit Y code is `first_segment + last_segment + 1` with
 zero-based segment indices. Odd codes 1–31 mark the 16 segment centers
 and even codes 2–30 mark the gaps. Code 16 gives local y = 0.
-RPC keeps its roll codes 0–4. Both use
-`GeometryTranslator::getGlobalPoint(const RPCFirmwareCluster&)`
-to project the encoded position into CMS global coordinates.
+RPC keeps its roll codes 0–4.
+
+The producers still write RPCFirmwareClusterCollection. At the EMTF input,
+TriggerPrimitive copies the strip range, X/Y codes, time code and original
+BX into RPCData. GeometryTranslator::getGlobalPoint(tp) projects the codes
+into global coordinates. The EMTF BX shift affects routing only.
 
 EMTF recovers both endpoints from `x_code` and `size`. Strip 4 in roll 1
 and strips 4 and 5 in roll 2 give `size = 2`, `x_code = 8` and

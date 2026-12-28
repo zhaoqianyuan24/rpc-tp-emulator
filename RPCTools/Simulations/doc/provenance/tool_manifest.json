@@ -59,7 +59,7 @@
   "RPCTools/Simulations/python/simulationWorkflow.py": "9968e67d6909e0953a0f15d65f1f194101b6e12dde5d1d00e6a04fa60a6d499c",
   "RPCTools/Simulations/python/singleMuonWorkflow.py": "d3b8ae7d4d78ebaf07f578638f9b4842be4b199977bd9cbdeb8d6ba59b06a7b5",
   "RPCTools/Simulations/scripts/batch_job.py": "f50135bb13ad498ff1936e9edf5c6bb7cf18161618a659d000ca02ee83f17feb",
-  "RPCTools/Simulations/scripts/check_installation.py": "83c88843c9c54c1eb662c204805185f9f9aafff361121496ff3258c8f669cf30",
+  "RPCTools/Simulations/scripts/check_installation.py": "a35433cc7d88ad788eb72ecab9c7abf4a533484dd5b2413c80bc4c9d7136b592",
   "RPCTools/Simulations/scripts/common.py": "9f3cf0df3b4bcb5e9e1defa4f41b507f2bd8956850a84ab975fa3539aeaf97ed",
   "RPCTools/Simulations/scripts/inspect_sample.py": "3cf6e4d7b49b7ba0ef358b02703cedbbfef12f74fa88b891143fe3efc83260bc",
   "RPCTools/Simulations/scripts/run_sample.py": "983f2f71b2dc863721d90a8a25b7d65fd5fd3c4ffa1037ce430b0a61f582b1e2",

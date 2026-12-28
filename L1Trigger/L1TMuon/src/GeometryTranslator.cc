@@ -2,7 +2,6 @@
 // Decode validated RPC words without EMTF sector logic. Propagate invalid inputs rather than fabricating a hit.
 #include "L1Trigger/L1TMuon/interface/GeometryTranslator.h"
 
-#include "DataFormats/L1TMuonPhase2/interface/RPCFirmwareCluster.h"
 #include "FWCore/Utilities/interface/Exception.h"
 #include "L1Trigger/RPCTriggerPrimitives/interface/Utils/IRPCFirmwareUtils.h"
 #include "L1Trigger/RPCTriggerPrimitives/interface/Utils/RPCFirmwareUtils.h"
@@ -120,6 +119,8 @@ namespace {
 
   GlobalPoint decodeRPCPoint(const RPCGeometry& geometry, const RPCDetId& id, int strip_code, int roll_code) {
     const auto [center_lo, center_hi] = emtf::phase2::rpcfw::xCodeToStripSpan(strip_code);
+    if (center_lo < 1)
+      throw cms::Exception("InvalidRPCTP") << "Cannot decode RPC X code " << strip_code << " for roll " << id.rawId();
     int first = 0, last = 0;
     if (!emtf::phase2::rpcfw::yCodeToRollSpan(roll_code, first, last))
       throw cms::Exception("InvalidRPCTP") << "Cannot decode RPC roll code " << roll_code << " for roll " << id.rawId();
@@ -141,23 +142,6 @@ namespace {
     return GlobalPoint((a.x() + b.x()) / 2., (a.y() + b.y()) / 2., (a.z() + b.z()) / 2.);
   }
 }  // namespace
-
-GlobalPoint GeometryTranslator::getGlobalPoint(const RPCFirmwareCluster& cluster) const {
-  if (!cluster.isValid())
-    throw cms::Exception("InvalidRPCTP") << "Cannot project invalid RPC firmware TP for DetId " << cluster.rawId();
-
-  const RPCDetId id(cluster.rawId());
-  const auto& geometry = getRPCGeometry();
-  if (cluster.isRPC())
-    return decodeRPCPoint(geometry, id, cluster.xCode(), cluster.yCode());
-
-  const auto& roll = checkedRoll(geometry, id);
-  if (cluster.xCode() >= 2 * roll.nstrips())
-    throw cms::Exception("InvalidRPCTP") << "Cannot map iRPC X code " << static_cast<int>(cluster.xCode())
-                                         << " on roll " << id.rawId();
-  const auto local = emtf::phase2::irpc::decodeLocalPoint(roll, cluster.xCode(), cluster.yCode());
-  return roll.surface().toGlobal(local);
-}
 
 GlobalPoint GeometryTranslator::getGlobalPoint(const TriggerPrimitive& tp) const {
   switch (tp.subsystem()) {
@@ -292,11 +276,25 @@ double GeometryTranslator::calcGEMSpecificBend(const TriggerPrimitive& tp) const
 // RPC
 GlobalPoint GeometryTranslator::getRPCSpecificPoint(const TriggerPrimitive& tp) const {
   const RPCDetId id(tp.detId<RPCDetId>());
+  const auto data = tp.getRPCData();
+  using Firmware = TriggerPrimitive::RPCData::Firmware;
+  if (data.firmware == Firmware::kRPC)
+    return decodeRPCPoint(getRPCGeometry(), id, data.x_code, data.y_code);
+
+  if (data.firmware == Firmware::kiRPC) {
+    const auto& roll = checkedRoll(getRPCGeometry(), id);
+    if (data.x_code < 1 || data.x_code >= 2 * roll.nstrips() || data.x_code >= 2 * emtf::phase2::irpc::kChamberStrips ||
+        data.y_code < 1 || data.y_code >= 2 * emtf::phase2::irpc::kYSegments)
+      throw cms::Exception("InvalidRPCTP") << "Cannot map iRPC codes " << int(data.x_code) << ", " << int(data.y_code)
+                                           << " on roll " << id.rawId();
+    const auto local = emtf::phase2::irpc::decodeLocalPoint(roll, data.x_code, data.y_code);
+    return roll.surface().toGlobal(local);
+  }
+
+  // Legacy inputs use a continuous measurement coordinate offset by half a strip.
   const RPCRoll* roll = _georpc->roll(id);
-  assert(roll != nullptr);  // failed to get RPC roll
-  //const int strip = static_cast<int>(tp.getRPCData().strip);
-  // Use half-strip precision, - 0.5 at the end to get the center of the strip (strip starts from 1)
-  const float strip = (0.5 * static_cast<float>(tp.getRPCData().strip_low + tp.getRPCData().strip_hi)) - 0.5f;
+  assert(roll != nullptr);
+  const float strip = 0.5f * (data.strip_low + data.strip_hi) - 0.5f;
   const LocalPoint& lp = roll->centreOfStrip(strip);
   const GlobalPoint& gp = roll->surface().toGlobal(lp);
   return gp;

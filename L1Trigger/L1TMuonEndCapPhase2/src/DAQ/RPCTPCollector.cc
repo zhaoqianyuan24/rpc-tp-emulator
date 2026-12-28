@@ -9,19 +9,17 @@
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFConstants.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFContext.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/DAQ/RPCTPCollector.h"
-#include "DataFormats/RPCDigi/interface/RPCDigi.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/DAQ/TPrimitives.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/DebugUtils.h"
 #include "L1Trigger/RPCTriggerPrimitives/interface/Utils/IRPCFirmwareUtils.h"
 #include "L1Trigger/RPCTriggerPrimitives/interface/Utils/RPCFirmwareUtils.h"
-#include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/RPCUtils.h"
 
 using namespace emtf::phase2;
 
 RPCTPCollector::RPCTPCollector(const EMTFContext& context, edm::ConsumesCollector& i_consumes_collector)
     : context_(context),
-      firmware_input_token_(
-          i_consumes_collector.consumes<RPCFirmwareClusterCollection>(context.config_.rpc_firmware_input_)) {}
+      firmware_input_token_(i_consumes_collector.consumes<RPCTag::firmware_cluster_collection_type>(
+          context.config_.rpc_firmware_input_)) {}
 
 // Append accepted TPs to the caller's per-event map once. The event owns the input products,
 // and missing products propagate. Reject obsolete TP formats explicitly so a study cannot
@@ -60,18 +58,14 @@ void RPCTPCollector::collect(const edm::Event& i_event, BXTPCMap& bx_tpc_map) co
     if (is_irpc != cluster.isIRPC() || (is_irpc && !context_.config_.irpc_en_))
       continue;
 
-    const auto tp_rpc_type = is_irpc ? rpc::Type::kiRPC : rpc::Type::kRPC;
+    TPEntry tp_entry(tp_det_id, cluster);
     const bool tp_is_substitute = tp_ring == 3;
-    const auto [strip_low, strip_high] = cluster.stripRange();
-    const int tp_strip = (strip_low + strip_high) / 2;
-
-    const int input_bx = cluster.bx();
-    const int tp_bx = input_bx + context_.config_.rpc_bx_shift_;
+    const int tp_bx = tp_entry.tp_.getBX() + context_.config_.rpc_bx_shift_;
 
     // Calculate EMTF Info
     int tp_chamber;
 
-    if (tp_rpc_type == rpc::Type::kiRPC) {
+    if (is_irpc) {
       tp_chamber = (tp_rpc_sector - 1) * 3 + tp_rpc_subsector;
     } else {
       tp_chamber = (tp_rpc_sector - 1) * 6 + tp_rpc_subsector;
@@ -90,22 +84,16 @@ void RPCTPCollector::collect(const edm::Event& i_event, BXTPCMap& bx_tpc_map) co
     emtf_assert(1 <= tp_chamber && tp_chamber <= 36);
     emtf_assert((1 <= tp_csc_id) and (tp_csc_id <= 9));
 
-    if (tp_rpc_type == rpc::Type::kiRPC) {
+    if (is_irpc) {
       emtf_assert(tp_ring == 1);
       emtf_assert(1 <= tp_roll && tp_roll <= 5);
-      emtf_assert(1 <= tp_strip && tp_strip <= irpc::kChamberStrips);
+      emtf_assert(1 <= tp_entry.tp_.getStrip() && tp_entry.tp_.getStrip() <= irpc::kChamberStrips);
     } else {
       emtf_assert(2 <= tp_ring && tp_ring <= 3);
       emtf_assert(1 <= tp_roll && tp_roll <= 3);
-      emtf_assert(1 <= tp_strip && tp_strip <= rpcfw::kStripsPerRoll);
+      emtf_assert(1 <= tp_entry.tp_.getStrip() && tp_entry.tp_.getStrip() <= rpcfw::kStripsPerRoll);
     }
 
-    // The common TriggerPrimitive constructor needs a strip and BX. All observables come from the TP word.
-    TPEntry tp_entry(tp_det_id, RPCDigi(tp_strip, input_bx));
-    auto& data = tp_entry.tp_.accessRPCData();
-    data.strip_low = strip_low;
-    data.strip_hi = strip_high;
-    tp_entry.info_.rpc_cluster = cluster;
     tp_entry.info_.bx = tp_bx;
 
     tp_entry.info_.endcap = tp_endcap;
@@ -120,8 +108,6 @@ void RPCTPCollector::collect(const edm::Event& i_event, BXTPCMap& bx_tpc_map) co
 
     tp_entry.info_.csc_id = tp_csc_id;
     tp_entry.info_.csc_facing = tp_csc_facing;
-
-    tp_entry.info_.rpc_type = tp_rpc_type;
 
     tp_entry.info_.flag_substitute = tp_is_substitute;
 

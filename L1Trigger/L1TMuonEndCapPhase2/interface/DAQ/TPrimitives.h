@@ -1,14 +1,12 @@
 // Sector selection copies TPEntry and TPInfo by value. Event products stay with the framework.
-// Strip bounds describe cluster extent. RPC and iRPC geometry use their own center codes in half-strip units.
-// Collectors validate codes before construction. These value types do not access geometry or recover missing inputs.
+// RPCData owns the firmware codes and original BX. TPInfo holds the shifted BX and sector metadata only.
+// Delegate word validation to TriggerPrimitive and propagate cms::Exception. Do not access geometry here.
 #ifndef L1Trigger_L1TMuonEndCapPhase2_TPrimitives_h
 #define L1Trigger_L1TMuonEndCapPhase2_TPrimitives_h
 
-#include "DataFormats/L1TMuonPhase2/interface/RPCFirmwareCluster.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFfwd.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFTypes.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/CSCUtils.h"
-#include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/RPCUtils.h"
 
 namespace emtf::phase2 {
 
@@ -43,9 +41,6 @@ namespace emtf::phase2 {
     csc::Facing csc_facing = csc::Facing::kNone;
     int csc_first_wire = -1;
     int csc_second_wire = -1;
-
-    rpc::Type rpc_type = rpc::kNone;
-    RPCFirmwareCluster rpc_cluster;
   };
 
   class TPEntry {
@@ -54,6 +49,9 @@ namespace emtf::phase2 {
     TPEntry(const TriggerPrimitive&);
     TPEntry(const TriggerPrimitive&, const TPInfo&);
     TPEntry(const RPCDetId&, const RPCDigi&);
+    // Borrow a matching endcap ID and word, copying validated fields once into tp_ without retaining event state.
+    // Invalid firmware inputs raise cms::Exception. The collector fills routing metadata after construction.
+    TPEntry(const RPCDetId&, const RPCFirmwareCluster&);
     TPEntry(const CSCDetId&, const CSCCorrelatedLCTDigi&);
     TPEntry(const RPCDetId&, const RPCRecHit&);
     TPEntry(const GEMDetId&, const GEMPadDigiCluster&);

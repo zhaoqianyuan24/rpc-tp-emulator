@@ -1,3 +1,12 @@
+<bin file="testRPCData.cc" name="testPhase2RPCData">
+  <use name="L1Trigger/L1TMuon"/>
+  <use name="DataFormats/L1TMuon"/>
+  <use name="DataFormats/L1TMuonPhase2"/>
+  <use name="DataFormats/MuonDetId"/>
+  <use name="DataFormats/RPCDigi"/>
+  <use name="DataFormats/RPCRecHit"/>
+  <use name="FWCore/Utilities"/>
+</bin>
 <bin file="testRPCTiming.cc" name="testPhase2RPCTiming">
   <use name="L1Trigger/L1TMuonEndCapPhase2"/>
   <use name="L1Trigger/RPCTriggerPrimitives"/>

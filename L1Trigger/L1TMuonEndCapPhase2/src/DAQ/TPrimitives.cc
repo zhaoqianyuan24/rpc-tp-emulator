@@ -1,3 +1,5 @@
+// Collectors build owned TP entries from borrowed detector products. No geometry or event access here.
+// TriggerPrimitive validates firmware words and propagates cms::Exception before adding sector metadata.
 #include "L1Trigger/L1TMuon/interface/MuonTriggerPrimitive.h"
 
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/DAQ/TPrimitives.h"
@@ -19,6 +21,8 @@ TPEntry::TPEntry(const TriggerPrimitive& tp, const TPInfo& tp_info) : tp_(tp), i
 TPEntry::TPEntry(const RPCDetId& detid, const RPCDigi& digi) : tp_(detid, digi), info_() {
   // Do nothing
 }
+
+TPEntry::TPEntry(const RPCDetId& detid, const RPCFirmwareCluster& tp) : tp_(detid, tp), info_() {}
 
 TPEntry::TPEntry(const CSCDetId& detid, const CSCCorrelatedLCTDigi& digi) : tp_(detid, digi), info_() {
   // Do nothing

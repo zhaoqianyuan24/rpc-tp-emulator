@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+"""Check a built CMSSW area without modifying sources or rebuilding products.
+Run with --cmssw AREA --output DIR outside src. Write logs and checks.json using common.py.
+Stop on a failed test or manifest error. Use a fresh output directory for each run.
+"""
 import argparse
 import json
 import pathlib
@@ -14,7 +18,7 @@ if not outside(out, REPO) or not outside(out, area / 'src'):
     p.error('Output must be outside source/Git trees')
 out.mkdir(parents=True)
 commands = [(n, [area / 'test' / ARCH / n]) for n in ['testIRPCDigiTime',
-                                                      'testIRPCFirmwareEncoding', 'testPhase2RPCTiming', 'testRPCNNFeatures']]
+                                                      'testIRPCFirmwareEncoding', 'testPhase2RPCData', 'testPhase2RPCTiming', 'testRPCNNFeatures']]
 commands += [('configuration',
               ['python3',
                area / 'src/RecoLocalMuon/RPCRecHit/test/testRPCRecHitConfiguration.py']),

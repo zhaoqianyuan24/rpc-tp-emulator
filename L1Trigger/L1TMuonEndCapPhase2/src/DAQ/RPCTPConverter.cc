@@ -1,6 +1,7 @@
 // SectorProcessor converts selected RPC inputs through this adapter using geometry and EMTF LUTs.
 // convert(tp, info, hit) fills one caller-owned hit. Keep input filtering in the collector and clustering upstream.
 // GeometryTranslator supplies global points in cm. Propagate geometry errors and preserve the TP clock in ns.
+#include "FWCore/Utilities/interface/Exception.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFConfiguration.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFConstants.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFContext.h"
@@ -9,8 +10,6 @@
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/Data/ZoneLut.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/DebugUtils.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/CSCUtils.h"
-#include "L1Trigger/RPCTriggerPrimitives/interface/Utils/IRPCFirmwareUtils.h"
-#include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/RPCUtils.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/TPUtils.h"
 
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/DAQ/RPCTPConverter.h"
@@ -28,8 +27,10 @@ void RPCTPConverter::convert(const TriggerPrimitive& tp, const TPInfo& tp_info, 
   const auto& tp_segment_id = tp_info.segment_id;
 
   // Unpack trigger primitive
-  const auto& tp_det_id = tp.detId<RPCDetId>();
-  const auto& tp_data = tp.getRPCData();
+  const auto tp_det_id = tp.rawId();
+  const auto tp_data = tp.getRPCData();
+  if (tp_data.firmware == RPCData::Firmware::kNone)
+    throw cms::Exception("InvalidRPCTP") << "Missing firmware data for Phase-2 RPC hit on DetId " << tp_det_id.rawId();
 
   // Unpack detector info
   const auto tp_subsystem = L1TMuon::kRPC;
@@ -46,26 +47,21 @@ void RPCTPConverter::convert(const TriggerPrimitive& tp, const TPInfo& tp_info, 
 
   const auto tp_csc_facing = tp_info.csc_facing;
   const int tp_csc_id = tp_info.csc_id;
-  const auto tp_rpc_type = tp_info.rpc_type;
 
-  // Unpack data
-  const bool is_irpc = tp_rpc_type == rpc::Type::kiRPC;
-  const int tp_strip = (tp_data.strip_low + tp_data.strip_hi) / 2;
+  const bool is_irpc = tp_data.firmware == RPCData::Firmware::kiRPC;
+  const int tp_strip = tp_data.strip;
+  const int tp_size = tp_data.strip_hi - tp_data.strip_low + 1;
   const int tp_bx = tp_info.bx;
-  const auto& cluster = tp_info.rpc_cluster;
-  const int tp_time_code =
-      is_irpc ? irpc::packTPTimeFields(cluster.timeCoarse(), cluster.timeFine()) : cluster.subBX();
-  // Global time refers to the input clock, before the optional EMTF BX shift.
-  const float tp_time = is_irpc ? irpc::decodeTPTime(tp_data.bx, tp_time_code)
-                                : 25. * tp_data.bx + (tp_time_code - 8) * (25. / 16.);
+  const int tp_time_code = tp_data.time_code;
+  const float tp_time = tp_data.time;
   const auto tp_selection = tp_info.selection;
   const int tp_ilink = tp_info.ilink;
   // A conventional RPC strip is 1.5 times as wide as an iRPC strip.
-  const int tp_quality = is_irpc ? cluster.size() : cluster.size() * 3 / 2;
+  const int tp_quality = is_irpc ? tp_size : tp_size * 3 / 2;
 
-  const GlobalPoint point = context_.geometry_translator_.getGlobalPoint(cluster);
-  const float glob_phi = tp::radToDeg(point.phi().value());
-  const float glob_theta = tp::radToDeg(point.theta().value());
+  const GlobalPoint& gp = this->context_.geometry_translator_.getGlobalPoint(tp);
+  const float glob_phi = tp::radToDeg(gp.phi().value());
+  const float glob_theta = tp::radToDeg(gp.theta().value());
 
   // Calculate EMTF Values
   const int emtf_phi = tp::calcPhiInt(sector_, glob_phi);
@@ -118,8 +114,8 @@ void RPCTPConverter::convert(const TriggerPrimitive& tp, const TPInfo& tp_info, 
 
   hit.setGlobPhi(glob_phi);
   hit.setGlobTheta(glob_theta);
-  hit.setGlobPerp(point.perp());
-  hit.setGlobZ(point.z());
+  hit.setGlobPerp(gp.perp());
+  hit.setGlobZ(gp.z());
   hit.setGlobTime(tp_time);
 
   hit.setEmtfChamber(tp_ilink);
