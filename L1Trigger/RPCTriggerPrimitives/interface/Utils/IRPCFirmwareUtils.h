@@ -1,7 +1,7 @@
 /**
  * \file
  * Producers and EMTF share pure iRPC code conversions using RPC geometry.
- * Times use ns or explicit ticks. Positions use one-based strip centers and cm.
+ * Times use ns or explicit ticks. Geometry uses one-based strips in cm, while firmware X starts at zero.
  * Invalid position or TP phase codes throw. Do not apply a readout-half offset here.
  * \author Qianyuan Zhao <qianyuan.zhao@cern.ch>, CERN RPC Group,
  *         Institute of High Energy Physics (IHEP).
@@ -67,13 +67,21 @@ namespace emtf::phase2::irpc {
     return height * (y_code - kYSegments) / (2. * kYSegments);
   }
 
-  // Decode X (1..191) at Y (1..31) on the borrowed roll so the local pitch follows the trapezoid.
+  // Convert X (0..190) to a one-based, possibly fractional strip for a roll of up to 96 strips.
+  // Pure scalar conversion. Throw std::out_of_range if the center lies beyond either outermost strip.
+  inline double xCodeToStrip(int x_code, int nstrips) {
+    if (nstrips < 1 || x_code < 0 || x_code > 2 * (std::min(nstrips, kChamberStrips) - 1))
+      throw std::out_of_range("Cannot decode iRPC TP X code " + std::to_string(x_code) + " for " +
+                              std::to_string(nstrips) + " strips");
+    return 1. + 0.5 * x_code;
+  }
+
+  // Decode X (0..190) at Y (1..31) on the borrowed roll so the local pitch follows the trapezoid.
   // Return a point in cm by value without changing geometry. Invalid codes propagate as std::out_of_range.
   inline LocalPoint decodeLocalPoint(const RPCRoll& roll, int x_code, int y_code) {
-    if (x_code < 1 || x_code >= 2 * kChamberStrips || x_code >= 2 * roll.nstrips())
-      throw std::out_of_range("Cannot decode iRPC TP X code " + std::to_string(x_code) + " for this roll");
+    const double strip = xCodeToStrip(x_code, roll.nstrips());
     const double y = yCodeToLocalY(roll.specificTopology().stripLength(), y_code);
-    return ::rpc::stripgeom::localPoint(roll, 0.5 * (x_code + 1), y);
+    return ::rpc::stripgeom::localPoint(roll, strip, y);
   }
 
   // Bits [5:2] are coarse and [1:0] fine. The 40 bins start 12.5 ns before the BX center.

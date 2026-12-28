@@ -37,20 +37,20 @@ int main() {
   const RPCDetId irpc(-1, 1, 3, 1, 1, 1, 1);
   for (int bx : {-1, 0, 1}) {
     for (int phase = 0; phase < 16; ++phase) {
-      const TP tp(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), bx, 8, 1, phase, 2));
+      const TP tp(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), bx, 7, 1, phase, 2));
       const auto data = tp.getRPCData();
       require(data.firmware == Firmware::kRPC && data.valid && !data.isCPPF, "RPC source");
       require(data.strip_low == 4 && data.strip_hi == 5 && tp.getStrip() == 4, "RPC strip interval");
-      require(data.x_code == 8 && data.y_code == 1, "RPC roll gap");
+      require(data.x_code == 7 && data.y_code == 1, "RPC roll gap");
       require(data.time_code == phase && tp.getBX() == bx && data.time == 25. * bx + (phase - 8) * 1.5625,
               "RPC phase or unshifted BX");
     }
     for (int phase = 0; phase < 40; ++phase) {
-      const TP tp(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), bx, 96, 16, phase / 4, phase % 4, 2));
+      const TP tp(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), bx, 95, 16, phase / 4, phase % 4, 2));
       const auto data = tp.getRPCData();
       require(data.firmware == Firmware::kiRPC && data.valid && !data.isCPPF, "iRPC source");
       require(data.strip_low == 48 && data.strip_hi == 49 && tp.getStrip() == 48, "iRPC chamber midpoint");
-      require(data.x_code == 96 && data.y_code == 16, "iRPC position codes");
+      require(data.x_code == 95 && data.y_code == 16, "iRPC position codes");
       require(data.time_code == phase && tp.getBX() == bx && data.time == 25. * bx + (phase - 20) * 0.625,
               "iRPC coarse/fine packing or unshifted BX");
       TP copy(tp);
@@ -60,15 +60,28 @@ int main() {
     }
   }
 
-  const TP first(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 191, 1, 0, 0, 1));
-  const TP last(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 191, 31, 0, 0, 1));
+  for (int count = 1; count <= 8; ++count) {
+    const auto word = RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 2 * (12 - 1) + count - 1, 2, 8, count);
+    const auto data = TP(rpc, word).getRPCData();
+    require(data.strip_low == 12 && data.strip_hi == 12 + count - 1, "RPCData must use the decoded strip count");
+  }
+  const TP rpcFirst(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 0, 0, 0, 1));
+  const TP rpcLast(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 62, 4, 15, 1));
+  require(rpcFirst.getRPCData().valid && rpcFirst.getRPCData().x_code == 0 && rpcFirst.getStrip() == 1, "RPC strip 1");
+  require(rpcLast.getStrip() == 32 && rpcLast.getRPCData().x_code == 62, "RPC strip 32");
+  requireRejected(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 63, 0, 0, 2));
+  const TP zero(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 0, 1, 0, 0, 1));
+  require(zero.getRPCData().valid && zero.getRPCData().x_code == 0 && zero.getStrip() == 1, "iRPC strip 1");
+  requireRejected(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 191, 1, 0, 0, 2));
+  const TP first(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 190, 1, 0, 0, 1));
+  const TP last(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 190, 31, 0, 0, 1));
   require(!(first == last) && last.getStrip() == 96, "iRPC Y code lost at strip 96");
   TP changed(first);
   changed.accessRPCData().time_code = 1;
   require(!(changed == first), "time code missing from comparison");
-  requireRejected(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 1, 0, 4, 0, 1));
-  requireRejected(rpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 1, 1, 4, 0, 1));
-  requireRejected(rpc, RPCFirmwareCluster::makeIRPC(rpc.rawId(), 0, 1, 1, 4, 0, 1));
+  requireRejected(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 0, 0, 4, 0, 1));
+  requireRejected(rpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 0, 1, 4, 0, 1));
+  requireRejected(rpc, RPCFirmwareCluster::makeIRPC(rpc.rawId(), 0, 0, 1, 4, 0, 1));
 
   const auto digi = TP(rpc, RPCDigi(12, -1)).getRPCData();
   require(digi.firmware == Firmware::kNone && digi.strip == 12 && digi.bx == -1, "legacy RPCDigi");

@@ -77,49 +77,75 @@ int main() {
   for (int size = 1; size <= 8; ++size) {
     for (int first = 1; first + size - 1 <= kChamberStrips; ++first) {
       const int last = first + size - 1;
-      const auto tp = RPCFirmwareCluster::makeIRPC(123, 0, first + last - 1, 14, 4, 1, size);
+      const auto tp = RPCFirmwareCluster::makeIRPC(123, 0, first + last - 2, 14, 4, 1, size);
       require(tp.isValid() && tp.isIRPC() && tp.detectorType() == RPCFirmwareCluster::kiRPC,
               "full chamber timing and format");
-      require(tp.xCode() == first + last - 1 && tp.stripRange() == std::make_pair(first, last) && tp.size() == size,
+      require(tp.sizeCode() == size && tp.rpcWord() == 0x0007, "iRPC keeps the count outside RPC slots");
+      require(xCodeToStrip(tp.xCode(), kChamberStrips) == 0.5 * (first + last), "iRPC half-strip geometry");
+      require(tp.stripRange() == std::make_pair(first, last) && tp.size() == size,
               "all 191 iRPC positions and inclusive cluster endpoints");
     }
   }
-  for (int bad : {0, 192, 193, 255})
+  for (int bad : {-1, 191, 192, 255}) {
+    bool rejected = false;
+    try {
+      xCodeToStrip(bad, kChamberStrips);
+    } catch (const std::out_of_range&) {
+      rejected = true;
+    }
+    require(rejected, "iRPC geometry accepted an out-of-range X code");
+  }
+  for (int bad : {191, 192, 255})
     require(!RPCFirmwareCluster::makeIRPC(123, 0, bad, 14, 4, 1, 1).isValid(), "invalid chamber x code");
-  for (int bad : {1, 96, 191})
+  require(!RPCFirmwareCluster::makeIRPC(123, 0, 191, 14, 4, 1, 2).isValid(), "gap past strip 96");
+  for (int bad : {0, 95, 190})
     require(!RPCFirmwareCluster::makeIRPC(123, 0, bad, 14, 4, 1, 3).isValid(), "inconsistent chamber range or parity");
-  const auto merged = RPCFirmwareCluster::makeIRPC(123, 0, 96, 14, 4, 1, 2);
-  require(merged.xCode() == 96 && merged.stripRange() == std::make_pair(48, 49),
+  const auto merged = RPCFirmwareCluster::makeIRPC(123, 0, 95, 14, 4, 1, 2);
+  require(merged.xCode() == 95 && merged.stripRange() == std::make_pair(48, 49),
           "strip 48.5 is an ordinary chamber coordinate");
-  const auto right = RPCFirmwareCluster::makeIRPC(123, 0, 104, 14, 4, 1, 2);
-  require(right.xCode() == 104 && right.stripRange() == std::make_pair(52, 53),
+  const auto right = RPCFirmwareCluster::makeIRPC(123, 0, 103, 14, 4, 1, 2);
+  require(right.xCode() == 103 && right.stripRange() == std::make_pair(52, 53),
           "strip coordinates above 48 need no offset");
+  constexpr int size_codes[] = {0, 0, 1, 1, 2, 2, 3, 3};
   for (int size = 1; size <= 8; ++size) {
     for (int first = 1; first + size - 1 <= rpcfw::kStripsPerRoll; ++first) {
       const int last = first + size - 1;
       for (int roll_code = 0; roll_code <= 4; ++roll_code) {
-        const auto tp = RPCFirmwareCluster::makeRPC(123, 0, first + last - 1, roll_code, 7, size);
-        require(tp.isValid() && tp.isRPC() && tp.detectorType() == RPCFirmwareCluster::kRPC && tp.size() == size &&
-                    tp.stripRange() == std::make_pair(first, last),
-                "RPC strip count and endpoints are independent of roll code");
+        for (int phase = 0; phase < 16; ++phase) {
+          const int x = first + last - 2;
+          const auto tp = RPCFirmwareCluster::makeRPC(123, 0, x, roll_code, phase, size);
+          require(tp.isValid() && tp.isRPC() && tp.detectorType() == RPCFirmwareCluster::kRPC && tp.size() == size &&
+                      tp.stripRange() == std::make_pair(first, last),
+                  "RPC strip count and endpoints are independent of roll code");
+          const auto word = tp.rpcWord();
+          require(tp.sizeCode() == size_codes[size - 1] && ((word >> 3) & 3) == size_codes[size - 1],
+                  "RPC two-bit size group");
+          require((word >> 11) == phase && ((word >> 5) & 63) == x && (word & 7) == roll_code,
+                  "RPC slot fields overlap or reserved bit is set");
+        }
       }
     }
   }
-  const auto two_rolls = RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, 2);
+  require(RPCFirmwareCluster::makeRPC(123, 0, 0, 0, 0, 1).rpcWord() == 0, "zero is a valid RPC slot");
+  require(RPCFirmwareCluster::makeRPC(123, 0, 0, 7, 0, 1).rpcWord() == 0x0007, "RPC invalid roll");
+  require(RPCFirmwareCluster::makeRPC(123, 0, 7, 1, 7, 1).rpcWord() == 0x0007, "RPC inconsistent X parity");
+  require(!RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, 2).isValid(), "RPC even count at strip center");
+  require(!RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, 9).isValid(), "RPC oversized cluster cannot alias size 7");
+  const auto two_rolls = RPCFirmwareCluster::makeRPC(123, 0, 7, 1, 7, 2);
   require(two_rolls.isValid() && two_rolls.size() == 2 && two_rolls.stripRange() == std::make_pair(4, 5),
           "RPC strips 4 and 5 remain two strips across rolls");
   for (int bad : {0, 1, 3, 9})
-    require(!RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, bad).isValid(), "invalid RPC size or parity");
-  for (int bad : {1, 63})
+    require(!RPCFirmwareCluster::makeRPC(123, 0, 7, 1, 7, bad).isValid(), "invalid RPC size or parity");
+  for (int bad : {0, 62})
     require(!RPCFirmwareCluster::makeRPC(123, 0, bad, 1, 7, 3).isValid(), "RPC endpoints outside the roll");
 
   for (int code = 1; code <= 31; ++code) {
-    require(RPCFirmwareCluster::makeIRPC(123, 0, 1, code, 0, 0, 1).isValid(), "valid iRPC Y");
+    require(RPCFirmwareCluster::makeIRPC(123, 0, 0, code, 0, 0, 1).isValid(), "valid iRPC Y");
     require(yCodeIsSegment(code) == (code % 2 == 1), "odd iRPC Y codes are segment centers");
     require(yCodeToLocalY(160., code) == 5. * (code - 16), "iRPC Y position in cm");
   }
   for (int code : {0, 32, 255}) {
-    require(!RPCFirmwareCluster::makeIRPC(123, 0, 1, code, 0, 0, 1).isValid(), "invalid iRPC Y");
+    require(!RPCFirmwareCluster::makeIRPC(123, 0, 0, code, 0, 0, 1).isValid(), "invalid iRPC Y");
     bool rejected = false;
     try {
       yCodeToLocalY(160., code);
@@ -274,24 +300,26 @@ int main() {
           "empty word must not enter iRPC geometry");
   for (int coarse = 0; coarse < 16; ++coarse) {
     for (int fine = 0; fine < 4; ++fine) {
-      const auto candidate = RPCFirmwareCluster::makeIRPC(123, 0, 1, 1, coarse, fine, 1);
+      const auto candidate = RPCFirmwareCluster::makeIRPC(123, 0, 0, 1, coarse, fine, 1);
       require(candidate.isValid() == (coarse < 10), "iRPC in-BX coarse codes 10..15 are invalid");
     }
-    require(RPCFirmwareCluster::makeRPC(123, 0, 1, 0, coarse, 1).isValid(), "ordinary RPC keeps all 16 sub-BX codes");
+    require(RPCFirmwareCluster::makeRPC(123, 0, 0, 0, coarse, 1).isValid(), "ordinary RPC keeps all 16 sub-BX codes");
   }
 
-  require(!RPCFirmwareCluster::makeIRPC(123, 0, 96, 6, 9, 4, 2).isValid(), "invalid iRPC fine time");
-  const auto rpc_cluster = RPCFirmwareCluster::makeRPC(123, 0, 63, 4, 15, 1);
+  require(!RPCFirmwareCluster::makeIRPC(123, 0, 95, 6, 9, 4, 2).isValid(), "invalid iRPC fine time");
+  const auto rpc_cluster = RPCFirmwareCluster::makeRPC(123, 0, 62, 4, 15, 1);
   require(rpc_cluster.isValid() && rpc_cluster.isRPC() && rpc_cluster.subBX() == 15, "valid RPC firmware cluster");
-  for (int code = 1; code <= 63; ++code) {
+  for (int code = 0; code <= 62; ++code) {
     const auto [left, right] = rpcfw::xCodeToStripSpan(code);
-    require(left + right == code + 1 && right - left == (code % 2 == 0), "RPC center strips for all 6-bit codes");
+    require(left + right == code + 2 && right - left == (code & 1), "RPC centers and gaps from 0 to 62");
   }
-  for (int bad : {0, 64, 255}) {
+  require(rpcfw::xCodeToStripSpan(-1) == std::make_pair(-1, -1), "negative RPC code");
+  require(!RPCFirmwareCluster::makeRPC(123, 0, 63, 0, 8, 2).isValid(), "gap past strip 32");
+  for (int bad : {63, 64, 255}) {
     require(!RPCFirmwareCluster::makeRPC(123, 0, bad, 0, 8, 1).isValid(), "RPC invalid x code");
     require(rpcfw::xCodeToStripSpan(bad) == std::make_pair(-1, -1), "RPC invalid center");
   }
-  const auto wide = RPCFirmwareCluster::makeRPC(123, 0, 14, 3, 6, 4);
+  const auto wide = RPCFirmwareCluster::makeRPC(123, 0, 13, 3, 6, 4);
   require(wide.isValid() && wide.stripRange() == std::make_pair(6, 9) &&
               rpcfw::xCodeToStripSpan(wide.xCode()) == std::make_pair(7, 8),
           "RPC cluster endpoints differ from the strips used for center interpolation");

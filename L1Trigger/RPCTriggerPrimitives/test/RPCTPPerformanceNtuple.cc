@@ -2,7 +2,8 @@
  * \file
  * Validation reads borrowed simulation products and geometry, never feeds EMTF.
  * analyze writes ROOT rows in cm and ns. Framework errors abort invalid input.
- * TP size counts strip numbers from first to last inclusive. Store x_code = first + last - 1 unchanged.
+ * TP size counts strips. size_code preserves the RPC group or iRPC count. rpc_word is -1 outside RPC.
+ * Keep raw X codes (RPC 0..62, iRPC 0..190) for comparison with the link format.
  * \author Qianyuan Zhao <qianyuan.zhao@cern.ch>, CERN RPC Group, IHEP.
  */
 #include <cmath>
@@ -97,6 +98,8 @@ public:
     rec_->Branch("yy", &row_.yy);
     rec_->Branch("time_error", &row_.timeError);
     tp_->Branch("last", &row_.last);
+    tp_->Branch("size_code", &row_.sizeCode);
+    tp_->Branch("rpc_word", &row_.rpcWord);
     tp_->Branch("x_code", &row_.xCode);
     tp_->Branch("y_code", &row_.yCode);
     tp_->Branch("coarse", &row_.coarse);
@@ -261,6 +264,8 @@ public:
       base(event, id);
       ++nTP;
       row_.size = tp.size();
+      row_.sizeCode = tp.sizeCode();
+      row_.rpcWord = tp.isRPC() ? tp.rpcWord() : -1;
       row_.bx = tp.bx();
       const auto [first, last] = tp.stripRange();
       row_.first = first;
@@ -318,6 +323,7 @@ private:
     int track = 0, pdg = 0, primary = 0, strip = 0, bx = 0, first = 0, last = 0, size = 0;
     int bxHR = 0, bxLR = 0, sbxHR = 0, sbxLR = 0, fineHR = 0, fineLR = 0;
     int xCode = 0, yCode = 0, coarse = 0, fine = 0;
+    int sizeCode = 0, rpcWord = -1;
     int nPrimary = 0, nSim = 0, nDigi = 0, nRec = 0, nTP = 0, singlePrimary = 0;
     double pt = 0., eta = 0., phi = 0., tof = 0., timeRef = 0., time = 0.;
     double x = 0., y = 0., cx = 0., cy = 0., height = 0., length = 0., x0 = 0., slope = 0.;

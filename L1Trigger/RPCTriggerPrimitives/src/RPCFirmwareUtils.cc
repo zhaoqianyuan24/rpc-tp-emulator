@@ -5,9 +5,10 @@
 
 namespace emtf::phase2::rpcfw {
   std::pair<int, int> xCodeToStripSpan(int x_code) {
-    if (x_code < 1 || x_code >= 2 * kStripsPerRoll)
+    if (x_code < 0 || x_code > 2 * (kStripsPerRoll - 1))
       return {-1, -1};
-    return {(x_code + 1) / 2, x_code / 2 + 1};
+    const int left = 1 + x_code / 2;
+    return {left, left + (x_code & 1)};
   }
 
   bool yCodeToRollSpan(int y_code, int& first_roll, int& last_roll) {

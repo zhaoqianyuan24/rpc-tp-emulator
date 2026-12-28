@@ -25,6 +25,7 @@
 #include "L1Trigger/L1TMuon/interface/MuonTriggerPrimitive.h"
 
 #include <cmath>  // for pi
+#include <stdexcept>
 
 using namespace L1TMuon;
 
@@ -283,12 +284,13 @@ GlobalPoint GeometryTranslator::getRPCSpecificPoint(const TriggerPrimitive& tp) 
 
   if (data.firmware == Firmware::kiRPC) {
     const auto& roll = checkedRoll(getRPCGeometry(), id);
-    if (data.x_code < 1 || data.x_code >= 2 * roll.nstrips() || data.x_code >= 2 * emtf::phase2::irpc::kChamberStrips ||
-        data.y_code < 1 || data.y_code >= 2 * emtf::phase2::irpc::kYSegments)
+    try {
+      const auto local = emtf::phase2::irpc::decodeLocalPoint(roll, data.x_code, data.y_code);
+      return roll.surface().toGlobal(local);
+    } catch (const std::out_of_range& error) {
       throw cms::Exception("InvalidRPCTP") << "Cannot map iRPC codes " << int(data.x_code) << ", " << int(data.y_code)
-                                           << " on roll " << id.rawId();
-    const auto local = emtf::phase2::irpc::decodeLocalPoint(roll, data.x_code, data.y_code);
-    return roll.surface().toGlobal(local);
+                                           << " on roll " << id.rawId() << ": " << error.what();
+    }
   }
 
   // Legacy inputs use a continuous measurement coordinate offset by half a strip.

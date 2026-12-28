@@ -17,7 +17,7 @@ namespace emtf::phase2::rpcfw {
   constexpr int kStripsPerRoll = 32;
 
   // Return the one-based strips bracketing the center for interpolation, independent of cluster size.
-  // X codes 1..63 alternate between centers and gaps. Invalid input returns (-1,-1) without throwing.
+  // X codes 0..62 alternate between centers and gaps. Invalid input returns (-1,-1) without throwing.
   std::pair<int, int> xCodeToStripSpan(int x_code);
 
   // A roll center is even-coded; a gap between adjacent rolls is odd-coded.

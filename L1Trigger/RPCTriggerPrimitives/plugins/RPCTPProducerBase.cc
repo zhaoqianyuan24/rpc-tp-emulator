@@ -77,7 +77,7 @@ namespace {
           sorted.begin(), sorted.end(), [](const T& a, const T& b) { return a.x_strip < b.x_strip; });
       const int first_strip = strip_edges.first->x_strip;
       const int last_strip = strip_edges.second->x_strip;
-      const uint8_t x_code = static_cast<uint8_t>(first_strip + last_strip - 1);
+      const uint8_t x_code = static_cast<uint8_t>(first_strip + last_strip - 2);
       // Adjacent RPC rolls can fire the same strip number. Both cluster finders guarantee contiguous strips.
       const uint8_t cluster_size = static_cast<uint8_t>(last_strip - first_strip + 1);
 
@@ -91,7 +91,7 @@ namespace {
       }
 
       if (is_irpc) {
-        // Firmware reserves zero. Internal segment indices still start at zero.
+        // Only Y reserves code zero. Internal segment indices start at zero.
         const uint8_t y_code = static_cast<uint8_t>(first_y + last_y + 1);
         const auto earliest =
             std::min_element(sorted.begin() + begin, sorted.begin() + end, [](const T& a, const T& b) {
