@@ -63,9 +63,20 @@ Both `RPCtest/phase2` and `EMTFtest/phase2` provide these samples:
 | `pset_LLPTo4Mu_FlatMass.py` | Two-body LLP toy gun; mass and lifetime scans |
 | `pset_LLPTo4Mu_MH125GeV_MLLP50GeV_CTau500mm.py` | Fixed 125 GeV parent, 50 GeV LLP, c-tau 500 mm |
 
-Braces in the table abbreviate two separate files. Each entry defaults to 2,000 events and no pileup. These HSCP/LLP configurations are toy generators for detector studies, not full production models.
+The presets generate 2,000 events by default. The single-muon flat-pT samples
+cover 2–120 GeV and 1.2 < |eta| < 2.4. The default is a negative muon (PDG 13).
+`PosEnd` and `NegEnd` specify the endcap.
 
-Single-muon defaults: 2,000 single mu- events (PDG 13), flat pT from 2 to 120 GeV, 1.2 < |eta| < 2.4, no pileup, D128 geometry. `PosEnd` and `NegEnd` specify the endcap, not the particle charge.
+In both workflows, `pset_SingleMuon_PosEnd_FlatPt_2To120GeV.py` uses PU 200
+and the [CERN EOS input list](RPCTools/Simulations/data/pileup_AVE_200_BX_25ns.txt).
+To use a local list, set `RPC_PILEUP_INPUT` to its absolute path.
+For PU 0, set `pileup='NoPileUp'` in the preset. The other presets use PU 0.
+See [pileup configuration](RPCTools/Simulations/doc/pileup.md) for details.
+
+The D128 workflows use the updated RE3/1 and RE4/1 readout geometry from
+[Jongwon Shin's v7 XML](https://github.com/eigen1907/cmssw/commit/d0caf391bd5e050f98feaa6f02604006f0495614).
+Set `rpcGeometry=v6` to use the original CMSSW_20_1_0_pre5 RPC geometry.
+The selected XML is recorded in `configuration.json`.
 
 Parameters can be overridden:
 
@@ -103,11 +114,16 @@ cmsRun "$simdir/RPCtest/phase2/pset_SingleMuon_PosEnd_FlatPt_2To120GeV.py" \
 
 Choose two distinct modes in `EMTF_Track_finding.py` or on the command line with
 `rpcInputA` and `rpcInputB`. Both modes use the same events, non-RPC inputs
-and 40-input EMTF model.
+and 40-input EMTF model. Use the same `rpcGeometry` version as the input sample.
+For older D128/v6 samples, pass `rpcGeometry=v6`.
+
+EMTF reads RPC and iRPC firmware TPs only. Offline RecHits remain available for validation.
+The supplied EMTF workflows enable `RPCFirmwareEnabled`. In custom workflows, leaving it
+off excludes both RPC types, even with `RPCEnabled=True`.
 
 | Mode | RPC inputs to EMTF |
 | --- | --- |
-| `all` | RPC and iRPC |
+| `all` | RPC and iRPC from `simRpcTriggerPrimitiveDigisForEMTF` |
 | `rpc` | Ordinary RPC only |
 | `irpc` | iRPC only |
 | `none` | Neither RPC input |
@@ -117,6 +133,9 @@ cmsRun "$testdir/EMTF_Track_finding.py" \
   inputFiles="file:$run/sample/events.root" outputFile="$run/paired_emtf.root" \
   rpcInputA=all rpcInputB=rpc
 ```
+
+For `all`, use a DIGI file with the merged `simRpcTriggerPrimitiveDigisForEMTF`
+product. For older files, regenerate the merged TPs from the native Digis.
 
 Use `all` vs. `rpc` for the effect of adding iRPC, `all` vs. `irpc` for
 ordinary RPC, or `all` vs. `none` for both together. Reuse the same
@@ -167,9 +186,37 @@ above-threshold sample.
 
 ## Output
 
+For both RPC and iRPC, `performance/tp` records inclusive `first` and `last`
+strip numbers. The TP encodes `size = last - first + 1` and
+`x_code = first + last - 1`. RPC uses codes 1–63 and iRPC uses 1–191
+across all 96 strips. Zero is invalid. The center is `(x_code + 1) / 2.0`,
+so odd codes mark strips and even codes mark gaps. For example, iRPC
+code 96 marks the gap between strips 48 and 49.
+
+For iRPC, the 5-bit Y code is `first_segment + last_segment + 1` with
+zero-based segment indices. Odd codes 1–31 mark the 16 segment centers
+and even codes 2–30 mark the gaps. Code 16 gives local y = 0.
+RPC keeps its roll codes 0–4. Both use
+`GeometryTranslator::getGlobalPoint(const RPCFirmwareCluster&)`
+to project the encoded position into CMS global coordinates.
+
+EMTF recovers both endpoints from `x_code` and `size`. Strip 4 in roll 1
+and strips 4 and 5 in roll 2 give `size = 2`, `x_code = 8` and
+`stripLo = 4`, `stripHi = 5`. The roll information is in `y_code`.
+The converter sets `EMTFHit::quality()` to `floor(3 * size / 2)` for RPC
+and `size` for iRPC. The separate segment inputs `emtfQual1` and
+`emtfQual2` are zero for both.
+
+Regenerate older TPs from native Digis before running EMTF. The collector
+rejects obsolete formats, including iRPC words with zero-based Y codes.
+
 The iRPC TP encoder assigns each BX over a centered 25 ns interval and keeps
-the 0.625 ns time bins. The EMTF collector also accepts archived iRPC TPs
-with the previous BX convention.
+the 0.625 ns time bins. In iRPC EMTF hits, `emtfTime` and `subbx` store
+`(coarse << 2) | fine` (0–39). Code 20 is the BX center.
+Renumbering position codes leaves the time fields and decoded times unchanged.
+
+Ordinary RPC Digis use the same BX boundaries and
+store the lower edge of each 1.5625 ns bin as a signed tick from -8 to 7.
 The iRPC digitizer reads SimLinks from the buffer filled for the current roll.
 
 Both workflows write RPC performance trees. EMTF workflows also write `emtfPerformance/events`, `emtfPerformance/tracks` and `emtfPerformance/particles` into `performance.root`; track/gen truth matching is not applied. `features_raw` stores the saved raw EMTF features, not a finalized training tensor.

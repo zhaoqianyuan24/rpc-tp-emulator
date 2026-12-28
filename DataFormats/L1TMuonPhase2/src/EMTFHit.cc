@@ -1,3 +1,5 @@
+// EMTF converters fill caller-owned hits with raw codes and global coordinates in cm, degrees and ns.
+// Keep the default hit invalid. Its constructor needs no geometry or event access and cannot fail.
 #include "DataFormats/L1TMuonPhase2/interface/EMTFHit.h"
 
 using namespace l1t::phase2;
@@ -30,6 +32,10 @@ EMTFHit::EMTFHit()
       wire1_(0),
       wire2_(0),
 
+      // Only some subsystems provide angular codes. Unset fields must be deterministic in EDM.
+      bend_(0),
+      slope_(0),
+
       bx_(0),
       subbx_(0),
 
@@ -59,6 +65,4 @@ EMTFHit::EMTFHit()
 
       flag_neighbor_(false),
       flag_substitute_(false),
-      flag_valid_(false) {
-  // Do Nothing
-}
+      flag_valid_(false) {}

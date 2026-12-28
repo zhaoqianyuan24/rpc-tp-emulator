@@ -1,8 +1,11 @@
+// Standalone regression for the EMTF segment and iRPC timing helpers. No events or geometry services.
+// Compare the TP encoder with a floating-point reference in ns. Report mismatches through runtime_error.
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
 
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFTypes.h"
+#include "L1Trigger/RPCTriggerPrimitives/interface/Utils/IRPCFirmwareUtils.h"
 #include "L1Trigger/RPCTriggerPrimitives/interface/Utils/RPCTimingUtils.h"
 
 namespace {
@@ -14,13 +17,14 @@ namespace {
 
 int main() {
   using emtf::phase2::rpc::encodeIRPCTime;
-  require(encodeIRPCTime(26.25) == 2, "26.25 ns must encode as 2");
-  require(encodeIRPCTime(25.) == 0, "25 ns must wrap to 0");
-  require(encodeIRPCTime(-1.25) == 38, "negative phase must wrap to unsigned code");
-  require(encodeIRPCTime(-25.) == 0, "negative exact BX must wrap to 0");
+  using namespace emtf::phase2::irpc;
+  require(encodeIRPCTime(26.25) == 22, "26.25 ns must encode as phase 22");
+  require(encodeIRPCTime(-1.25) == 18, "negative times just before the center have phases below 20");
+  require(encodeIRPCTime(-12.5) == 0 && encodeIRPCTime(12.5) == 0, "each BX begins at phase zero");
+  require(encodeIRPCTime(0.) == 20 && encodeIRPCTime(-25.) == 20, "BX centers must encode as phase 20");
 
-  for (int code = 0; code < 40; ++code) {
-    const double edge = code * 0.625;
+  for (int code = 0; code < kTPBinsPerBX; ++code) {
+    const double edge = (code - kTPBinsPerHalfBX) * 0.625;
     require(encodeIRPCTime(edge) == code, "wrong bin at lower edge");
     require(encodeIRPCTime(edge + 0.624) == code, "quantization must floor");
     for (int period = -5; period <= 5; ++period)
@@ -35,14 +39,14 @@ int main() {
     require(segment.time.to_int() == value, "segment time truncates TP timing");
   }
 
-  // Center-aligned BX and positive phase must reconstruct the lower-edge
-  // time with less than one bin of error inside accepted 20 ns gates.
+  // Cover the full BX, including the outer 2.5 ns on either side of the ordinary RPC gate.
   for (int bx = -5; bx <= 5; ++bx) {
-    for (int tick = -999; tick <= 999; ++tick) {
+    for (int tick = -1250; tick < 1250; ++tick) {
       const double time = 25. * bx + tick / 100.;
-      const int code = encodeIRPCTime(time);
-      const int assigned_bx = static_cast<int>(std::round(time / 25.));
-      const double decoded = 25. * assigned_bx + (code < 20 ? code : code - 40) * 0.625;
+      const auto half_ticks = static_cast<int32_t>(std::floor(time / kHalfTdcFineTickNs));
+      const auto encoded = encodeTPTimeHalfTicks(half_ticks);
+      require(encoded.bx == bx && encoded.code == encodeIRPCTime(time), "TP and reference phase disagree");
+      const double decoded = decodeTPTime(encoded.bx, encoded.code);
       require(decoded <= time + 1.e-10 && time - decoded < 0.625 + 1.e-10,
               "BX/phase reconstruction error exceeds one bin");
     }

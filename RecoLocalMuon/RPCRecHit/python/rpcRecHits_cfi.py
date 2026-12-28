@@ -12,7 +12,7 @@ rpcRecHits = cms.EDProducer("RPCRecHitProducer",
     irpcSignalPropagationSpeed = cms.untracked.double(0.572),
     # Uncertainty model; keep consistent with the iRPC MC/calibration being used.
     irpcEndpointJitter = cms.double(0.05),
-    irpcEndpointWalk = cms.double(0.1),
+    irpcEndpointWalk = cms.double(0.130),
     irpcIntrinsicTimeResolution = cms.double(0.5),
     irpcHRAtPositiveYEnd = cms.untracked.bool(True),
     maskSource = cms.string('File'),

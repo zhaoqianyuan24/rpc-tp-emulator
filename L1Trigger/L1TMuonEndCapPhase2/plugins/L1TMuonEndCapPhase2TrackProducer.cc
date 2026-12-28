@@ -1,3 +1,6 @@
+// CMSSW calls this producer with event inputs selected by TrackFinder. Keep detector cuts in the collectors.
+// produce() publishes EMTF hits, tracks and inputs with native BX and integer coordinate codes.
+// Framework errors propagate without substituting another TP source.
 #include "FWCore/Framework/interface/Event.h"
 #include "FWCore/Framework/interface/EventSetup.h"
 #include "FWCore/Framework/interface/ConsumesCollector.h"
@@ -25,9 +28,10 @@ void L1TMuonEndCapPhase2TrackProducer::fillDescriptions(edm::ConfigurationDescri
 
   // Input Collections
   desc.add<edm::InputTag>("CSCInput", edm::InputTag("simCscTriggerPrimitiveDigisForEMTF"));
-  desc.add<edm::InputTag>("RPCInput", edm::InputTag("rpcRecHitsForEMTF"));
-  desc.addUntracked<bool>("RPCFirmwareEnabled", false);
-  desc.addUntracked<edm::InputTag>("RPCFirmwareInput", edm::InputTag("rpcFirmwareClusterProducer"));
+  desc.addOptional<edm::InputTag>("RPCInput")->setComment("Obsolete RecHit tag accepted for older configurations only.");
+  desc.addUntracked<bool>("RPCFirmwareEnabled", false)
+      ->setComment("Enable the firmware TP input for both RPC types. No RPC hits are collected when false.");
+  desc.addUntracked<edm::InputTag>("RPCFirmwareInput", edm::InputTag("simRpcTriggerPrimitiveDigisForEMTF"));
   desc.add<edm::InputTag>("GEMInput", edm::InputTag("simMuonGEMPadDigiClusters"));
   desc.add<edm::InputTag>("ME0Input", edm::InputTag("me0TriggerConvertedPseudoDigis"));
   desc.add<edm::InputTag>("GE0Input", edm::InputTag("ge0TriggerConvertedPseudoDigis"));
@@ -35,7 +39,8 @@ void L1TMuonEndCapPhase2TrackProducer::fillDescriptions(edm::ConfigurationDescri
   // Enable Subdetectors
   desc.add<bool>("CSCEnabled", true);
   desc.add<bool>("RPCEnabled", true);
-  desc.add<bool>("IRPCEnabled", true)->setComment("Accept iRPC inputs when RPC input is enabled.");
+  desc.add<bool>("IRPCEnabled", true)
+      ->setComment("Accept iRPC firmware TPs when RPCEnabled and RPCFirmwareEnabled are both true.");
   desc.add<bool>("GEMEnabled", true);
   desc.add<bool>("ME0Enabled", true);
   desc.add<bool>("GE0Enabled", false);

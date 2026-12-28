@@ -21,19 +21,18 @@ namespace emtf::phase2::rpcnn {
   constexpr int kTimingInputs = 2 * kTimingStations;
   using TimingFeatures = std::array<int, kTimingInputs>;
 
-  // Phase words use centered BX and the input clock before the receiver shift.
+  // Borrow a firmware hit and undo the integer BX shift before returning signed 0.3125 ns ticks.
+  // Invalid phases or overflow raise cms::Exception. The hit and the receiver state are unchanged.
   inline int firmwareTimeTicks(const EMTFHit& hit, int rpc_bx_shift) {
     const int word = hit.emtfTime();
     const bool is_irpc = hit.station() >= 3 && hit.ring() == 1;
     const int64_t bx = static_cast<int64_t>(hit.bx()) - rpc_bx_shift;
     int64_t ticks = 80 * bx;
     if (is_irpc) {
-      const int coarse = word & 15;
-      const int fine = (word >> 4) & 3;
-      if (word < 0 || word > 63 || coarse > 9) {
+      if (word < 0 || word >= 40) {
         throw cms::Exception("InvalidRPCTiming") << "Invalid iRPC TP time word " << word;
       }
-      ticks += 8 * coarse + 2 * fine - 40;
+      ticks += 2 * (word - 20);
     } else {
       if (word < 0 || word > 15) {
         throw cms::Exception("InvalidRPCTiming") << "Invalid RPC TP time word " << word;

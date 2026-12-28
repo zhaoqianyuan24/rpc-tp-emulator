@@ -1,42 +1,58 @@
+"""Configure RPC inputs for simulation and EMTF without running reconstruction.
+CMSSW workflows supply a process and native Digis. Merge only current-process TP products.
+Return the same process or propagate configuration errors. Do not substitute RecHits.
+"""
 import FWCore.ParameterSet.Config as cms
 
 
-def customise_rpc_firmware(process):
-    """Enable native RPC/iRPC digis -> firmware clusters -> EMTF.
+def add_rpc_trigger_primitives(process):
+    """Share one merged product between the validation path and the EMTF task.
 
-    Call after the EMTF module and the schedule have been created. Both Phase-2
-    digi collections and RPC geometry must be available in the input or process.
-    This is opt-in while the emulator and the hardware LUT are being validated.
+    A caller-owned cms.Process supplies both native Digi collections at run time.
+    Return it with the two producers and the merger attached, without scheduling them.
+    Keep an existing merger on repeated calls. Propagate framework configuration errors.
     """
-    if not hasattr(process, 'simEmtfDigisPhase2'):
-        raise RuntimeError('Load simEmtfDigisPhase2 before enabling RPC firmware emulation')
-    if process.schedule is None:
-        raise RuntimeError('Create process.schedule before enabling RPC firmware emulation')
     if not hasattr(process, 'RPCTPproducer'):
         process.load('L1Trigger.RPCTriggerPrimitives.RPCTPproducer_cfi')
     if not hasattr(process, 'iRPCTPproducer'):
         process.load('L1Trigger.RPCTriggerPrimitives.iRPCTPproducer_cfi')
+    if hasattr(process, 'simRpcTriggerPrimitiveDigisForEMTF'):
+        return process
     # Preserve existing combined-producer settings when upgrading a configuration.
     previous = getattr(process, 'rpcFirmwareClusterProducer', None)
     if previous is not None and previous.type_() == 'RPCFirmwareClusterProducer':
         for producer in (process.RPCTPproducer, process.iRPCTPproducer):
             for name, value in previous.parameters_().items():
                 setattr(producer, name, value)
-    # Keep the historical combined product label for existing EMTF consumers.
-    process.rpcFirmwareClusterProducer = cms.EDProducer(
+    process.simRpcTriggerPrimitiveDigisForEMTF = cms.EDProducer(
         'RPCTPCollectionMerger',
         Inputs=cms.VInputTag(
             cms.InputTag('RPCTPproducer', '', process.name_()),
             cms.InputTag('iRPCTPproducer', '', process.name_()),
         ),
     )
-    process.rpcFirmwareEmulationTask = cms.Task(
-        process.RPCTPproducer, process.iRPCTPproducer, process.rpcFirmwareClusterProducer
-    )
+    return process
+
+
+def customise_rpc_firmware(process):
+    """Attach the TP task once to a scheduled process so EMTF uses this job's products.
+
+    The caller owns the process and schedule. Return the modified process with
+    firmware input enabled. Missing EMTF or schedule raises RuntimeError.
+    Call after loading the EMTF producer. Framework configuration errors propagate.
+    """
+    if not hasattr(process, 'simEmtfDigisPhase2'):
+        raise RuntimeError('Load simEmtfDigisPhase2 before enabling RPC firmware emulation')
+    if process.schedule is None:
+        raise RuntimeError('Create process.schedule before enabling RPC firmware emulation')
+    add_rpc_trigger_primitives(process)
+    if not hasattr(process, 'rpcFirmwareEmulationTask'):
+        process.rpcFirmwareEmulationTask = cms.Task(
+            process.RPCTPproducer, process.iRPCTPproducer, process.simRpcTriggerPrimitiveDigisForEMTF
+        )
     process.schedule.associate(process.rpcFirmwareEmulationTask)
     process.simEmtfDigisPhase2.RPCFirmwareEnabled = cms.untracked.bool(True)
-    # Resolve the new product in this process even if an older TP is in the input file.
     process.simEmtfDigisPhase2.RPCFirmwareInput = cms.untracked.InputTag(
-        'rpcFirmwareClusterProducer', '', process.name_()
+        'simRpcTriggerPrimitiveDigisForEMTF', '', process.name_()
     )
     return process

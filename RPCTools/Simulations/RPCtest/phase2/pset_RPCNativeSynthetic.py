@@ -1,9 +1,11 @@
 import FWCore.ParameterSet.Config as cms
 from Configuration.Eras.Era_Phase2C26I13M9_cff import Phase2C26I13M9
+from RPCTools.Simulations.rpcGeometry import set_rpc_geometry
 process=cms.Process('SYNTHETIC',Phase2C26I13M9)
 process.load('Configuration.StandardSequences.Services_cff')
 process.load('FWCore.MessageService.MessageLogger_cfi')
 process.load('Configuration.Geometry.GeometryExtendedRun4D128Reco_cff')
+set_rpc_geometry(process)
 process.CSCGeometryESModule.applyAlignment=False
 process.DTGeometryESModule.applyAlignment=False
 process.source=cms.Source('EmptySource')

@@ -20,12 +20,24 @@ For RPCDigiPhase2, the decoded time is
 \verbatim
 t = 25 ns * BX + (25 ns / 16) * subBX.
 \endverbatim
+The digitizer records the lower edge of each 1.5625 ns bin. BX 0 covers
+[-12.5, 12.5) ns. The half-period offset changes the BX label only.
+\verbatim
+tick = floor(t / 1.5625 ns)
+BX = floor((tick + 8) / 16)
+subBX = tick - 16 * BX
+\endverbatim
+New digis store signed subBX values from -8 to 7. The same time decoder
+reads archived digis with unsigned phases from 0 to 15. A roll retains one
+Digi per strip and BX. Trigger primitives pack their own unsigned phase.
 
 For each IRPCDigi endpoint, the decoded time is
 \verbatim
 t_end = 2.5 ns * signedCoarse(coarse_end)
         + (2.5 ns / 256) * fine_end.
 \endverbatim
+Simulation rounds the endpoint time to the nearest fine tick before splitting
+the integer tick count into coarse and fine fields.
 
 IRPCDigiTime::time() returns the mean endpoint arrival time, which still
 contains the half-strip propagation delay. Its coordinateY() method returns

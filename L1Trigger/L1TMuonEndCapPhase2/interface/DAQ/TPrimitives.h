@@ -1,6 +1,10 @@
+// Sector selection copies TPEntry and TPInfo by value. Event products stay with the framework.
+// Strip bounds describe cluster extent. RPC and iRPC geometry use their own center codes in half-strip units.
+// Collectors validate codes before construction. These value types do not access geometry or recover missing inputs.
 #ifndef L1Trigger_L1TMuonEndCapPhase2_TPrimitives_h
 #define L1Trigger_L1TMuonEndCapPhase2_TPrimitives_h
 
+#include "DataFormats/L1TMuonPhase2/interface/RPCFirmwareCluster.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFfwd.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/EMTFTypes.h"
 #include "L1Trigger/L1TMuonEndCapPhase2/interface/Utils/CSCUtils.h"
@@ -40,13 +44,8 @@ namespace emtf::phase2 {
     int csc_first_wire = -1;
     int csc_second_wire = -1;
 
-    // RPC
     rpc::Type rpc_type = rpc::kNone;
-    bool rpc_firmware = false;
-    int rpc_x_code = -1;
-    int rpc_y_code = -1;
-    int rpc_tp_time_code = -1;
-    int rpc_cluster_size = 0;
+    RPCFirmwareCluster rpc_cluster;
   };
 
   class TPEntry {

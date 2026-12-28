@@ -1,3 +1,6 @@
+// cmsRun checks the EMTF timing features and graph inputs using synthetic hits in the current event.
+// The test owns no detector data. It consumes the EMTF configuration and publishes hits and tracks.
+// Invalid words or graph outputs propagate as cms::Exception. Keep the test independent of digitization.
 #include <map>
 #include <memory>
 #include <vector>
@@ -36,11 +39,11 @@ public:
     hits[0].setEmtfTime(8);  // RPC, 0 ns
     hits[1].setStation(3);
     hits[1].setRing(1);
-    hits[1].setEmtfTime((2 << 4) | 5);  // iRPC, 26.25 ns
+    hits[1].setEmtfTime(22);  // iRPC, 26.25 ns
     hits[2].setStation(4);
     hits[2].setRing(1);
     hits[2].setBx(2);
-    hits[2].setEmtfTime((2 << 4) | 1);  // iRPC, 41.25 ns
+    hits[2].setEmtfTime(6);  // iRPC, 41.25 ns
 
     track_t track{};
     track.valid = 1;

@@ -1,9 +1,12 @@
-"""Attach the Phase-2 endcap muon trigger chain and the existing 40-input models."""
+"""Select existing RPC TP products and schedule Phase-2 EMTF with the 40-input models.
+Simulation and tracking presets call these process helpers. The merger combines the two detector products.
+Keep input labels consistent with DIGI output. Propagate missing products and invalid modes.
+"""
 import FWCore.ParameterSet.Config as cms
 
 
 RPC_INPUT_TAGS = {
-    'all': 'rpcFirmwareClusterProducer',
+    'all': 'simRpcTriggerPrimitiveDigisForEMTF',
     'rpc': 'RPCTPproducer',
     'irpc': 'iRPCTPproducer',
     'none': None,

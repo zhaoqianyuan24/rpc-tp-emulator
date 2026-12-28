@@ -1,3 +1,6 @@
+// CMSSW calls produce(event, setup) with borrowed Digis and geometry and owns the resulting TPs.
+// Group RPC by chamber and BX, iRPC by roll before BX assignment. Keep one-based global strip numbers.
+// Propagate configuration and input errors to the framework. Never apply EMTF geometry or selection here.
 #include "RPCTPProducerBase.h"
 
 #include <algorithm>
@@ -42,15 +45,13 @@ namespace {
     int roll = 0;
     int x_strip = 0;
     int32_t corrected_time_half_ticks = 0;
-    uint8_t partition = 0;
   };
 
   struct GroupKey {
     uint32_t chamber = 0;
-    uint8_t partition = 0;
     int16_t bx = 0;
     bool operator<(const GroupKey& other) const {
-      return std::tie(chamber, partition, bx) < std::tie(other.chamber, other.partition, other.bx);
+      return std::tie(chamber, bx) < std::tie(other.chamber, other.bx);
     }
   };
 
@@ -67,8 +68,7 @@ namespace {
     const auto clusters =
         is_irpc ? emtf::phase2::rpcfw::findIRPCClusters(hits, irpc_time_window_half_ticks, irpc_max_y_span)
                 : emtf::phase2::rpcfw::findClusters(hits);
-    // Clusters are formed first, in ascending seed-time order. The cap is
-    // shared between the two readout partitions of this roll, per output BX.
+    // Apply the output limit after assigning BX so the earliest seeds win within each BX.
     std::map<int, unsigned int> irpc_clusters_per_bx;
     for (const auto& sorted : clusters) {
       const size_t begin = 0;
@@ -77,7 +77,9 @@ namespace {
           sorted.begin(), sorted.end(), [](const T& a, const T& b) { return a.x_strip < b.x_strip; });
       const int first_strip = strip_edges.first->x_strip;
       const int last_strip = strip_edges.second->x_strip;
-      const uint8_t x_code = static_cast<uint8_t>(first_strip + last_strip);
+      const uint8_t x_code = static_cast<uint8_t>(first_strip + last_strip - 1);
+      // Adjacent RPC rolls can fire the same strip number. Both cluster finders guarantee contiguous strips.
+      const uint8_t cluster_size = static_cast<uint8_t>(last_strip - first_strip + 1);
 
       int first_y = sorted[begin].y_segment;
       int last_y = first_y;
@@ -89,7 +91,8 @@ namespace {
       }
 
       if (is_irpc) {
-        const uint8_t y_code = static_cast<uint8_t>(first_y + last_y);
+        // Firmware reserves zero. Internal segment indices still start at zero.
+        const uint8_t y_code = static_cast<uint8_t>(first_y + last_y + 1);
         const auto earliest =
             std::min_element(sorted.begin() + begin, sorted.begin() + end, [](const T& a, const T& b) {
               return a.corrected_time_half_ticks < b.corrected_time_half_ticks;
@@ -103,10 +106,9 @@ namespace {
                                                       encoded_time.bx,
                                                       x_code,
                                                       y_code,
-                                                      encoded_time.code & 0xf,
-                                                      (encoded_time.code >> 4) & 0x3,
-                                                      end - begin,
-                                                      sorted.front().partition));
+                                                      encoded_time.code >> 2,
+                                                      encoded_time.code & 0x3,
+                                                      cluster_size));
       } else {
         const auto& earliest =
             *std::min_element(sorted.begin() + begin, sorted.begin() + end, [](const T& a, const T& b) {
@@ -119,7 +121,7 @@ namespace {
                                                      x_code,
                                                      static_cast<uint8_t>(first_y + last_y),
                                                      earliest.sub_bx,
-                                                     static_cast<uint8_t>(end - begin)));
+                                                     cluster_size));
       }
     }
   }
@@ -199,7 +201,7 @@ void RPCTPProducerBase::produce(edm::Event& event, const edm::EventSetup& setup)
         hit.x_strip = digi->strip();
         if (hit.y_segment < 0 || hit.y_segment >= 3)
           continue;
-        groups[GroupKey{id.chamberId().rawId(), 0, hit.bx}].push_back(hit);
+        groups[GroupKey{id.chamberId().rawId(), hit.bx}].push_back(hit);
       }
     }
   }
@@ -211,14 +213,14 @@ void RPCTPProducerBase::produce(edm::Event& event, const edm::EventSetup& setup)
       if (roll == nullptr || !roll->isIRPC())
         throw cms::Exception("InvalidIRPCDigiInput") << "Invalid iRPC geometry for DetId " << id;
       for (auto digi = (*det).second.first; digi != (*det).second.second; ++digi) {
-        if (digi->strip() < 1 || digi->strip() > roll->nstrips())
+        if (digi->strip() < 1 || digi->strip() > roll->nstrips() ||
+            digi->strip() > emtf::phase2::irpc::kChamberStrips)
           throw cms::Exception("InvalidIRPCDigiInput") << "Invalid strip " << digi->strip() << " for DetId " << id;
         Hit hit;
         hit.rawid = id.rawId();
         hit.is_irpc = true;
         hit.roll = id.roll();
-        hit.x_strip = ((digi->strip() - 1) % 48) + 1;
-        hit.partition = static_cast<uint8_t>((digi->strip() - 1) / 48);
+        hit.x_strip = digi->strip();
         const uint8_t packed = emtf::phase2::irpc::packLUTTimeDifference(
             digi->coarseHR(), digi->fineHR(), digi->coarseLR(), digi->fineLR());
         const ::rpc::stripgeom::Strip stripGeometry(*roll, digi->strip());
@@ -234,8 +236,7 @@ void RPCTPProducerBase::produce(edm::Event& event, const edm::EventSetup& setup)
             digi->coarseHR(), digi->fineHR(), digi->coarseLR(), digi->fineLR(), delay->second);
         hit.y_segment = emtf::phase2::irpc::lookupYSegmentFromDelta(
             packed, stripGeometry.length, irpc_signal_speed_, hr_at_positive_y_end_);
-        // Whole-roll seeding; the cluster finder enforces readout partitions.
-        groups[GroupKey{id.rawId(), 0, 0}].push_back(hit);
+        groups[GroupKey{id.rawId(), 0}].push_back(hit);
       }
     }
   }

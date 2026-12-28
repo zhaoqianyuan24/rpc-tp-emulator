@@ -1,5 +1,9 @@
+// Exercise TP primitives with in-memory inputs only. No EDM, conditions or geometry services are required.
+// main() checks firmware codes and timing units. Invalid expectations abort via runtime_error.
+// Keep detector-specific strip ranges separate and use integer half-strip units at the format boundary.
 #include <iostream>
 #include <stdexcept>
+#include <string>
 
 #include "DataFormats/RPCDigi/interface/IRPCDigi.h"
 #include "DataFormats/RPCDigi/interface/IRPCDigiTime.h"
@@ -41,16 +45,20 @@ int main() {
     int x_strip;
     int y_segment;
     int32_t corrected_time_half_ticks;
-    int partition = 0;
   };
   const auto earliest_roll_seed = rpcfw::findIRPCClusters(
-      std::vector<TestIRPCHit>{{10, 0, 410, 0}, {11, 0, 430, 0}, {20, 15, -41, 1}, {21, 15, -20, 1}}, 615, 1);
-  require(earliest_roll_seed.size() == 2 && earliest_roll_seed.front().front().x_strip == 20 &&
-              earliest_roll_seed.front().front().partition == 1 && earliest_roll_seed.front().size() == 2,
+      std::vector<TestIRPCHit>{{10, 0, 410}, {11, 0, 430}, {68, 15, -41}, {69, 15, -20}}, 615, 1);
+  require(earliest_roll_seed.size() == 2 && earliest_roll_seed.front().front().x_strip == 68 &&
+              earliest_roll_seed.front().size() == 2,
           "earliest corrected hit seeds the roll before y/strip order");
-  const auto distinct_partitions =
-      rpcfw::findIRPCClusters(std::vector<TestIRPCHit>{{1, 4, 0, 0}, {2, 4, 20, 1}}, 615, 1);
-  require(distinct_partitions.size() == 2, "clusters do not cross 48-strip readout partitions");
+  const auto seam = rpcfw::findIRPCClusters(std::vector<TestIRPCHit>{{49, 4, 0}, {48, 4, 20}}, 615, 1);
+  require(seam.size() == 1 && seam.front().size() == 2, "strips 48 and 49 form a single cluster");
+  require(rpcfw::findIRPCClusters(std::vector<TestIRPCHit>{{1, 4, 0}, {49, 4, 0}}, 615, 1).size() == 2,
+          "equal half-local indices must never alias");
+  require(rpcfw::findIRPCClusters(std::vector<TestIRPCHit>{{48, 4, 0}, {49, 6, 0}}, 615, 1).size() == 2,
+          "the y cut still applies at the seam");
+  require(rpcfw::findIRPCClusters(std::vector<TestIRPCHit>{{48, 4, 0}, {49, 4, 615}}, 615, 1).size() == 2,
+          "the time cut still applies at the seam");
 
   const auto cross_bx = rpcfw::findIRPCClusters(std::vector<TestIRPCHit>{{10, 5, -25}, {11, 6, 16}}, 615, 1);
   require(cross_bx.size() == 1 && cross_bx.front().size() == 2,
@@ -66,14 +74,60 @@ int main() {
   const auto third_y = rpcfw::findIRPCClusters(std::vector<TestIRPCHit>{{10, 0, 0}, {11, 1, 20}, {12, 2, 41}}, 615, 1);
   require(third_y.size() == 2, "cluster cannot span three y segments");
 
-  require(xCodeToLocalStripSpan(4) == std::make_pair(2, 2), "strip 2 code");
-  require(xCodeToLocalStripSpan(5) == std::make_pair(2, 3), "gap 2|3 code");
-  require(xCodeToLocalStripSpan(6) == std::make_pair(3, 3), "strip 3 code");
-  require(xCodeToLocalStripSpan(1).first < 0, "invalid x code");
+  for (int size = 1; size <= 8; ++size) {
+    for (int first = 1; first + size - 1 <= kChamberStrips; ++first) {
+      const int last = first + size - 1;
+      const auto tp = RPCFirmwareCluster::makeIRPC(123, 0, first + last - 1, 14, 4, 1, size);
+      require(tp.isValid() && tp.isIRPC() && tp.detectorType() == RPCFirmwareCluster::kiRPC,
+              "full chamber timing and format");
+      require(tp.xCode() == first + last - 1 && tp.stripRange() == std::make_pair(first, last) && tp.size() == size,
+              "all 191 iRPC positions and inclusive cluster endpoints");
+    }
+  }
+  for (int bad : {0, 192, 193, 255})
+    require(!RPCFirmwareCluster::makeIRPC(123, 0, bad, 14, 4, 1, 1).isValid(), "invalid chamber x code");
+  for (int bad : {1, 96, 191})
+    require(!RPCFirmwareCluster::makeIRPC(123, 0, bad, 14, 4, 1, 3).isValid(), "inconsistent chamber range or parity");
+  const auto merged = RPCFirmwareCluster::makeIRPC(123, 0, 96, 14, 4, 1, 2);
+  require(merged.xCode() == 96 && merged.stripRange() == std::make_pair(48, 49),
+          "strip 48.5 is an ordinary chamber coordinate");
+  const auto right = RPCFirmwareCluster::makeIRPC(123, 0, 104, 14, 4, 1, 2);
+  require(right.xCode() == 104 && right.stripRange() == std::make_pair(52, 53),
+          "strip coordinates above 48 need no offset");
+  for (int size = 1; size <= 8; ++size) {
+    for (int first = 1; first + size - 1 <= rpcfw::kStripsPerRoll; ++first) {
+      const int last = first + size - 1;
+      for (int roll_code = 0; roll_code <= 4; ++roll_code) {
+        const auto tp = RPCFirmwareCluster::makeRPC(123, 0, first + last - 1, roll_code, 7, size);
+        require(tp.isValid() && tp.isRPC() && tp.detectorType() == RPCFirmwareCluster::kRPC && tp.size() == size &&
+                    tp.stripRange() == std::make_pair(first, last),
+                "RPC strip count and endpoints are independent of roll code");
+      }
+    }
+  }
+  const auto two_rolls = RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, 2);
+  require(two_rolls.isValid() && two_rolls.size() == 2 && two_rolls.stripRange() == std::make_pair(4, 5),
+          "RPC strips 4 and 5 remain two strips across rolls");
+  for (int bad : {0, 1, 3, 9})
+    require(!RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, bad).isValid(), "invalid RPC size or parity");
+  for (int bad : {1, 63})
+    require(!RPCFirmwareCluster::makeRPC(123, 0, bad, 1, 7, 3).isValid(), "RPC endpoints outside the roll");
 
-  require(yCodeIsSegment(0), "y segment 0");
-  require(!yCodeIsSegment(1), "y gap 0|1");
-  require(yCodeIsSegment(30), "y segment 15");
+  for (int code = 1; code <= 31; ++code) {
+    require(RPCFirmwareCluster::makeIRPC(123, 0, 1, code, 0, 0, 1).isValid(), "valid iRPC Y");
+    require(yCodeIsSegment(code) == (code % 2 == 1), "odd iRPC Y codes are segment centers");
+    require(yCodeToLocalY(160., code) == 5. * (code - 16), "iRPC Y position in cm");
+  }
+  for (int code : {0, 32, 255}) {
+    require(!RPCFirmwareCluster::makeIRPC(123, 0, 1, code, 0, 0, 1).isValid(), "invalid iRPC Y");
+    bool rejected = false;
+    try {
+      yCodeToLocalY(160., code);
+    } catch (const std::out_of_range&) {
+      rejected = true;
+    }
+    require(rejected, "invalid iRPC Y cannot be mapped to the center");
+  }
 
   require(packLUTTime(0xAB, 0xF0) == 0xBF, "LUT chronological coarse/fine packing");
   require(packLUTTimeDifference(4, 32, 3, 224) == 0x04, "8-bit HR-LR word difference");
@@ -96,31 +150,42 @@ int main() {
     require(std::abs(dt - (ta - tb)) < 0.1661, "time difference across coarse/fine wraps");
     const auto encoded = encodeTPTimeHalfTicks(static_cast<int32_t>(std::floor(ta / kHalfTdcFineTickNs)));
     const double expected = 0.625 * std::floor(ta / 0.625);
-    require(encoded.bx == static_cast<int>(std::floor((ta + 12.5) / 25.)) && (encoded.code & 0xf) < 10 &&
+    require(encoded.bx == static_cast<int>(std::floor((ta + 12.5) / 25.)) && encoded.code < kTPBinsPerBX &&
                 std::abs(decodeTPTime(encoded.bx, encoded.code) - expected) < 1.e-9,
             "TP BX/coarse/fine are consistently encoded across BX boundaries");
   }
   for (int bx : {-2, -1, 0, 1, 2}) {
     for (int phase = 0; phase < kTPBinsPerBX; ++phase) {
-      const auto old_word = static_cast<uint8_t>(((phase % 4) << 4) | (phase / 4));
-      const auto converted = centerLegacyTPTime(bx, old_word);
-      const double old_time = 25. * bx + 0.625 * phase;
-      require(decodeTPTime(converted.bx, converted.code) == old_time,
-              "archived phase conversion preserves decoded time");
-      const auto centered = encodeTPTimeHalfTicks((bx * kTPBinsPerBX + phase) * kHalfTicksPerTPBin);
-      require(centered.bx == converted.bx && centered.code == converted.code,
-              "new and archived words produce the same centered representation");
+      const int ticks = bx * kTPBinsPerBX + phase - kTPBinsPerHalfBX;
+      const auto encoded = encodeTPTimeHalfTicks(ticks * kHalfTicksPerTPBin);
+      require(encoded.bx == bx && encoded.code == phase &&
+                  packTPTimeFields(phase / 4, phase % 4) == phase &&
+                  decodeTPTime(encoded.bx, encoded.code) == ticks * 0.625,
+              "all 40 centered phases must round-trip for positive and negative BX");
     }
   }
-  require(packTPTime(0xAB, 0xC0) == 0x3B, "TP two-bit fine packing");
-  require(packTPTime(0xAB, 0xBF) == 0x2B, "TP high-two-bit fine packing");
+  require(packTPTimeFields(4, 1) == 17 && packTPTimeFields(4, 3) == 19 && packTPTimeFields(5, 0) == 20,
+          "TP bits [5:2] carry coarse and [1:0] carry fine");
+  require(packTPTime(0xA4, 0xC0) == 19 && packTPTime(0xA4, 0xBF) == 18,
+          "TP truncates the raw fine counter to two bits");
+  for (int code = kTPBinsPerBX; code < 64; ++code) {
+    bool rejected = false;
+    try {
+      decodeTPTime(0, code);
+    } catch (const std::out_of_range& error) {
+      if (std::string(error.what()).find("iRPC TP phase") == std::string::npos)
+        throw;
+      rejected = true;
+    }
+    require(rejected, "unused six-bit iRPC phases must be rejected");
+  }
 
   // Averaging must precede TP truncation, including half-raw-tick values.
-  require(packTPMeanTime(0, 0, 0, 127) == 5, "mean just below 0.625 ns floors down without intermediate rounding");
-  require(packTPMeanTime(0, 1, 0, 127) == 0x15, "mean exactly at 0.625 ns");
-  require(packTPMeanTime(0xffff, 255, 0, 0) == 0x34, "negative half-tick floors to minus 0.625 ns");
-  require(packTPMeanTime(0, 255, 1, 1) == 6, "HR/LR mean carries into coarse time");
-  require(packTPMeanTime(15, 255, 16, 1) == 1, "40 ns becomes BX 2 with centered coarse 1");
+  require(packTPMeanTime(0, 0, 0, 127) == 20, "mean just below 0.625 ns floors down without intermediate rounding");
+  require(packTPMeanTime(0, 1, 0, 127) == 21, "mean exactly at 0.625 ns");
+  require(packTPMeanTime(0xffff, 255, 0, 0) == 19, "negative half-tick floors to minus 0.625 ns");
+  require(packTPMeanTime(0, 255, 1, 1) == 24, "HR/LR mean carries into coarse time");
+  require(packTPMeanTime(15, 255, 16, 1) == 4, "40 ns becomes BX 2 with centered coarse 1");
   struct TimeCase {
     double time;
     int bx;
@@ -144,7 +209,7 @@ int main() {
                            {50., 2, 5, 0},
                            {81.25, 3, 7, 2}}) {
     const auto encoded = encodeTPTimeHalfTicks(static_cast<int32_t>(std::floor(c.time / kHalfTdcFineTickNs)));
-    require(encoded.bx == c.bx && (encoded.code & 0xf) == c.coarse && ((encoded.code >> 4) & 3) == c.fine &&
+    require(encoded.bx == c.bx && (encoded.code >> 2) == c.coarse && (encoded.code & 3) == c.fine &&
                 std::abs(decodeTPTime(encoded.bx, encoded.code) - 0.625 * std::floor(c.time / 0.625)) < 1.e-9,
             "BX/coarse/fine round trip at centered boundaries");
   }
@@ -204,25 +269,32 @@ int main() {
             "opposite propagation shifts cancel in the two-ended mean");
   }
 
-  RPCFirmwareCluster cluster(123, 0, 5, 6, 9, 2, 3, 1);
-  require(cluster.isValid() && !cluster.hasCenteredIRPCBX(), "valid archived iRPC cluster");
-  const auto centered = RPCFirmwareCluster::makeIRPC(123, 0, 5, 6, 4, 2, 3, 1);
-  require(centered.isValid() && centered.hasCenteredIRPCBX() && centered.detectorType() == cluster.detectorType(),
-          "centered format retains its logical detector type");
+  const RPCFirmwareCluster empty;
+  require(!empty.isValid() && !empty.isIRPC() && empty.stripRange() == std::make_pair(0, 0),
+          "empty word must not enter iRPC geometry");
   for (int coarse = 0; coarse < 16; ++coarse) {
     for (int fine = 0; fine < 4; ++fine) {
-      const RPCFirmwareCluster candidate(123, 0, 2, 0, coarse, fine, 1, 0);
+      const auto candidate = RPCFirmwareCluster::makeIRPC(123, 0, 1, 1, coarse, fine, 1);
       require(candidate.isValid() == (coarse < 10), "iRPC in-BX coarse codes 10..15 are invalid");
     }
-    require(RPCFirmwareCluster::makeRPC(123, 0, 2, 0, coarse, 1).isValid(), "ordinary RPC keeps all 16 sub-BX codes");
+    require(RPCFirmwareCluster::makeRPC(123, 0, 1, 0, coarse, 1).isValid(), "ordinary RPC keeps all 16 sub-BX codes");
   }
 
-  require(!RPCFirmwareCluster(123, 0, 97, 6, 9, 2, 3, 1).isValid(), "invalid x range");
-  const auto rpc_cluster = RPCFirmwareCluster::makeRPC(123, 0, 64, 4, 15, 3);
+  require(!RPCFirmwareCluster::makeIRPC(123, 0, 96, 6, 9, 4, 2).isValid(), "invalid iRPC fine time");
+  const auto rpc_cluster = RPCFirmwareCluster::makeRPC(123, 0, 63, 4, 15, 1);
   require(rpc_cluster.isValid() && rpc_cluster.isRPC() && rpc_cluster.subBX() == 15, "valid RPC firmware cluster");
-  require(rpcfw::xCodeToStripSpan(2) == std::make_pair(1, 1), "RPC first strip center code");
-  require(rpcfw::xCodeToStripSpan(3) == std::make_pair(1, 2), "RPC first strip gap code");
-  require(rpcfw::xCodeToStripSpan(64) == std::make_pair(32, 32), "RPC last strip center code");
+  for (int code = 1; code <= 63; ++code) {
+    const auto [left, right] = rpcfw::xCodeToStripSpan(code);
+    require(left + right == code + 1 && right - left == (code % 2 == 0), "RPC center strips for all 6-bit codes");
+  }
+  for (int bad : {0, 64, 255}) {
+    require(!RPCFirmwareCluster::makeRPC(123, 0, bad, 0, 8, 1).isValid(), "RPC invalid x code");
+    require(rpcfw::xCodeToStripSpan(bad) == std::make_pair(-1, -1), "RPC invalid center");
+  }
+  const auto wide = RPCFirmwareCluster::makeRPC(123, 0, 14, 3, 6, 4);
+  require(wide.isValid() && wide.stripRange() == std::make_pair(6, 9) &&
+              rpcfw::xCodeToStripSpan(wide.xCode()) == std::make_pair(7, 8),
+          "RPC cluster endpoints differ from the strips used for center interpolation");
   int first_roll = 0;
   int last_roll = 0;
   require(rpcfw::yCodeToRollSpan(2, first_roll, last_roll) && first_roll == 2 && last_roll == 2,

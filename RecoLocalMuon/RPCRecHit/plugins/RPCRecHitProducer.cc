@@ -47,7 +47,7 @@ RPCRecHitProducer::RPCRecHitProducer(const ParameterSet& config)
   irpcEndpointJitter_ =
       config.existsAs<double>("irpcEndpointJitter") ? config.getParameter<double>("irpcEndpointJitter") : 0.05;
   irpcEndpointWalk_ =
-      config.existsAs<double>("irpcEndpointWalk") ? config.getParameter<double>("irpcEndpointWalk") : 0.1;
+      config.existsAs<double>("irpcEndpointWalk") ? config.getParameter<double>("irpcEndpointWalk") : 0.130;
   irpcIntrinsicTimeResolution_ = config.existsAs<double>("irpcIntrinsicTimeResolution")
                                      ? config.getParameter<double>("irpcIntrinsicTimeResolution")
                                      : 0.5;
@@ -262,7 +262,7 @@ void RPCRecHitProducer::fillDescriptions(edm::ConfigurationDescriptions& descrip
   desc.addUntracked<edm::InputTag>("rpcPhase2DigiLabel", edm::InputTag());
   desc.addUntracked<double>("irpcSignalPropagationSpeed", 0.572);
   desc.add<double>("irpcEndpointJitter", 0.05);
-  desc.add<double>("irpcEndpointWalk", 0.1);
+  desc.add<double>("irpcEndpointWalk", 0.130);
   desc.add<double>("irpcIntrinsicTimeResolution", 0.5);
   desc.addUntracked<bool>("irpcHRAtPositiveYEnd", true);
   desc.add<std::string>("maskSource", "File");

@@ -1,3 +1,6 @@
+# CMSSW paths import this producer configuration for one-based native Digis.
+# Timing is in ns and speed in units of c. The producer validates limits and reports errors.
+# Keep detector selection upstream of EMTF. Do not split iRPC rolls at strip 48.
 import FWCore.ParameterSet.Config as cms
 
 RPCTPproducer = cms.EDProducer(
@@ -10,6 +13,6 @@ RPCTPproducer = cms.EDProducer(
     # Interim software clustering settings, pending hardware LUT/algorithm validation.
     irpcTimeWindowNs=cms.double(3.0),
     irpcMaxYSegmentSpan=cms.uint32(1),
-    # Shared by the two 48-strip partitions; applied after BX assignment.
+    # Limit the full roll only after assigning the cluster BX.
     irpcMaxClustersPerRollBX=cms.uint32(4),
 )

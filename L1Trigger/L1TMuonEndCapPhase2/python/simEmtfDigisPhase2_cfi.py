@@ -1,3 +1,7 @@
+"""Define Phase-2 EMTF producers for integration and simulation workflows.
+Clone the templates with valid TP tags and BX shifts. Firmware input requires a scheduled producer or saved TPs.
+Do not use RecHits as a fallback. Invalid parameters or missing enabled products are reported by CMSSW.
+"""
 import FWCore.ParameterSet.Config as cms
 from Configuration.Eras.Modifier_phase2_GE0_cff import phase2_GE0
 
@@ -23,16 +27,15 @@ simEmtfDigisMCPhase2 = cms.EDProducer(
     #   * 'csctfDigis' : real trigger primitives as received by CSCTF (legacy trigger), available only in 2016 data
     #   * 'emtfStage2Digis' : real trigger primitives as received by EMTF, unpacked in EventFilter/L1TRawToDigi/
     CSCInput = cms.InputTag('simCscTriggerPrimitiveDigisForEMTF','MPCSORTED'),
-    RPCInput = cms.InputTag('rpcRecHitsForEMTF'),
-    RPCFirmwareEnabled = cms.untracked.bool(False),
-    RPCFirmwareInput = cms.untracked.InputTag('rpcFirmwareClusterProducer'),
+    RPCFirmwareEnabled = cms.untracked.bool(False),  # Enable only when firmware TPs are available.
+    RPCFirmwareInput = cms.untracked.InputTag('simRpcTriggerPrimitiveDigisForEMTF'),
     GEMInput = cms.InputTag('simMuonGEMPadDigiClusters'),
     ME0Input = cms.InputTag('me0TriggerConvertedPseudoDigis'),
     GE0Input = cms.InputTag('ge0TriggerConvertedPseudoDigis'),
 
     # Run with CSC, RPC, GEM
     CSCEnabled = cms.bool(True),  # Use CSC LCTs from the MPCs in track-building
-    RPCEnabled = cms.bool(True),  # Use clustered RPC hits in track-building
+    RPCEnabled = cms.bool(True),  # Master switch for RPC and iRPC firmware TPs
     IRPCEnabled = cms.bool(True),
     GEMEnabled = cms.bool(True),  # Use hits from GEMs in track-building
     ME0Enabled = cms.bool(True),
@@ -56,7 +59,6 @@ phase2_GE0.toModify(simEmtfDigisMCPhase2, ME0Enabled=False, GE0Enabled=True)
 simEmtfDigisDataPhase2 = simEmtfDigisMCPhase2.clone(
     # Inputs
     CSCInput = cms.InputTag('emtfStage2Digis'),
-    RPCInput = cms.InputTag('muonRPCDigis'),
 )
 
 simEmtfDigisPhase2 = simEmtfDigisMCPhase2.clone()

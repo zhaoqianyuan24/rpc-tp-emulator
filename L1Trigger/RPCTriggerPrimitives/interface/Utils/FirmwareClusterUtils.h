@@ -1,6 +1,8 @@
 /**
  * \file
- * \brief RPC/iRPC trigger primitive cluster finding.
+ * TP producers pass pregrouped hits by const reference and receive owned clusters.
+ * Pure algorithms use strip indices and corrected half ticks. Allocation failures propagate.
+ * Do not mix detector IDs or assign BX to iRPC hits before clustering.
  * \author Qianyuan Zhao <qianyuan.zhao@cern.ch>, CERN RPC Group,
  *         Institute of High Energy Physics (IHEP).
  */
@@ -15,7 +17,7 @@
 #include <vector>
 
 namespace emtf::phase2::rpcfw {
-  // The caller separates detector partitions and BX before clustering.
+  // Conventional RPC inputs are grouped by chamber and BX.
   template <typename Hit>
   std::vector<std::vector<Hit>> findClusters(const std::vector<Hit>& hits) {
     std::vector<Hit> pending = hits;
@@ -52,9 +54,7 @@ namespace emtf::phase2::rpcfw {
     return clusters;
   }
 
-  // Form iRPC clusters by seeding the earliest two-ended hit in the roll,
-  // then applying strip, y-segment and time compatibility.  Each cluster stays
-  // within one 48-strip readout partition.  BX is assigned after clustering.
+  // Seed one roll in time order. Strips 48 and 49 are adjacent, including across a BX boundary.
   template <typename Hit>
   std::vector<std::vector<Hit>> findIRPCClusters(const std::vector<Hit>& hits,
                                                  int32_t max_time_span_half_ticks,
@@ -62,8 +62,8 @@ namespace emtf::phase2::rpcfw {
     std::vector<Hit> pending = hits;
     std::vector<std::vector<Hit>> clusters;
     const auto order = [](const Hit& a, const Hit& b) {
-      return std::tie(a.corrected_time_half_ticks, a.partition, a.x_strip, a.y_segment) <
-             std::tie(b.corrected_time_half_ticks, b.partition, b.x_strip, b.y_segment);
+      return std::tie(a.corrected_time_half_ticks, a.x_strip, a.y_segment) <
+             std::tie(b.corrected_time_half_ticks, b.x_strip, b.y_segment);
     };
     std::stable_sort(pending.begin(), pending.end(), order);
     while (!pending.empty()) {
@@ -75,8 +75,6 @@ namespace emtf::phase2::rpcfw {
       int32_t max_time = min_time;
       while (cluster.size() < 8) {
         const auto next = std::find_if(pending.begin(), pending.end(), [&](const Hit& candidate) {
-          if (candidate.partition != cluster.front().partition)
-            return false;
           const bool duplicate_strip = std::any_of(
               cluster.begin(), cluster.end(), [&](const Hit& member) { return candidate.x_strip == member.x_strip; });
           const bool adjacent_strip = std::any_of(cluster.begin(), cluster.end(), [&](const Hit& member) {

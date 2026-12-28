@@ -25,14 +25,16 @@ relative to that reference, not the absolute SimHit time of flight.
 In 0.3125 ns ticks, the decoder uses:
 
 * RPC: 80*(hitBX - RPCInputBXShift) + 5*subBX - 40
-* iRPC: 80*(hitBX - RPCInputBXShift) + 8*coarse + 2*fine - 40
+* iRPC: 80*(hitBX - RPCInputBXShift) + 2*(word - 20)
 
 The iRPC producer assigns the centered BX and its phase before emitting the
-TP. The collector converts archived floor-BX words at its input boundary.
+TP. The collector passes the phase unchanged and applies only RPCInputBXShift.
 
-For the six-bit iRPC word, coarse = word & 15 and fine = (word >> 4) & 3.
-The coarse number must be in 0..9. The packed word is not a monotonic time
-number. Training and inference must use the same reference and normalization.
+The iRPC word stores coarse in bits [5:2] and fine in bits [1:0].
+Each value from 0 to 39 counts 0.625 ns bins from the left edge of the BX.
+Word 20 is the BX center. Values from 40 to 63 are invalid.
+For older EMTF hits with the opposite field order, rerun EMTF from the
+separate coarse and fine TP fields. The word alone cannot identify its layout.
 
 ## Training data
 

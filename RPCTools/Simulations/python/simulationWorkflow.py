@@ -1,7 +1,17 @@
-"""Single-muon GEN/SIM, native RPC/iRPC Digi, RecHit and TP workflow."""
+"""Build the DIGI process for the RPCtest and EMTFtest presets.
+Use the CMSSW producers for TP formation and keep the split and merged products.
+Return the process or propagate setup errors. Leave track comparisons to EMTFtest.
+"""
 
 def make_process(default_endcap, default_job_index, sample_name, sample_kind="muon", emtf=False, defaults=None,
                  pileup=None):
+    """Create one process and write its configuration outside the source tree.
+
+    Presets supply endcap, job index, sample name and kind, with optional defaults.
+    Use a named pileup scenario for mixing or None for signal only.
+    The caller owns the returned process. Use a fresh output path on every call.
+    Invalid settings raise ValueError. Filesystem and framework errors propagate.
+    """
     import json
     import os
     import runpy
@@ -9,6 +19,7 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
     import FWCore.ParameterSet.Config as cms
 
     from FWCore.ParameterSet.VarParsing import VarParsing
+    from RPCTools.Simulations.rpcGeometry import DEFAULT_RPC_GEOMETRY, set_rpc_geometry
     defaults = defaults or {}
     options = VarParsing('analysis')
     options.setDefault('maxEvents', 2000)
@@ -54,6 +65,8 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
                      VarParsing.varType.string, 'all (RPC + iRPC), rpc (RPC only), irpc (iRPC only), or none (both off)')
     options.register('irpcEnabled', True, VarParsing.multiplicity.singleton, VarParsing.varType.bool,
                      'Compatibility option for older EMTFtest commands')
+    options.register('rpcGeometry', DEFAULT_RPC_GEOMETRY, VarParsing.multiplicity.singleton,
+                     VarParsing.varType.string, 'D128 RPC XML version (v6 or v7)')
     options.parseArguments()
     if not emtf and (options.rpcInput or not options.irpcEnabled):
         raise ValueError('RPC input selection requires EMTFtest')
@@ -89,6 +102,7 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
         if (WORK / name).exists():
             raise FileExistsError(WORK / name)
     process = runpy.run_path(str(Path(__file__).with_name('base_config.py')))["process"]
+    rpc_geometry_xml = set_rpc_geometry(process, options.rpcGeometry)
     process.maxEvents.input = N
     process.options.numberOfThreads = 2
     process.options.numberOfStreams = 1
@@ -103,12 +117,8 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
         if hasattr(parameter, "initialSeed"):
             parameter.initialSeed = cms.untracked.uint32(options.seedBase + 1000 * INDEX + offset)
     process.load("RecoLocalMuon.RPCRecHit.rpcRecHits_cfi")
-    process.load("L1Trigger.RPCTriggerPrimitives.RPCTPproducer_cfi")
-    process.load("L1Trigger.RPCTriggerPrimitives.iRPCTPproducer_cfi")
-    process.rpcFirmwareClusterProducer = cms.EDProducer(
-        "RPCTPCollectionMerger",
-        Inputs=cms.VInputTag(cms.InputTag("RPCTPproducer"), cms.InputTag("iRPCTPproducer")),
-    )
+    from L1Trigger.L1TMuonEndCapPhase2.customiseRPCFirmware import add_rpc_trigger_primitives
+    add_rpc_trigger_primitives(process)
     process.performance = cms.EDAnalyzer(
         "RPCTPPerformanceNtuple",
         signalPropagationSpeed=cms.double(0.572),
@@ -118,7 +128,7 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
                                        fileName=cms.string(str(WORK / "performance.root")))
     process.performance_step = cms.Path(
         process.rpcRecHits + process.RPCTPproducer
-        + process.iRPCTPproducer + process.rpcFirmwareClusterProducer + process.performance
+        + process.iRPCTPproducer + process.simRpcTriggerPrimitiveDigisForEMTF + process.performance
     )
     removed_aliases = []
     if MODE == "rpc":
@@ -152,7 +162,7 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
         "keep *_rpcRecHits_*_*",
         "keep *_RPCTPproducer_*_*",
         "keep *_iRPCTPproducer_*_*",
-        "keep *_rpcFirmwareClusterProducer_*_*",
+        "keep *_simRpcTriggerPrimitiveDigisForEMTF_*_*",
     )
     if MODE in ("rpc", "muon"):
         process.FEVTDEBUGoutput.outputCommands = compact_commands
@@ -194,6 +204,8 @@ def make_process(default_endcap, default_job_index, sample_name, sample_kind="mu
         "events": N, "job_index": INDEX, "digitization": MODE, "endcap": options.endcap,
         "seed_base": options.seedBase, "seeds": {name: getattr(process.RandomNumberGeneratorService, name).initialSeed.value() for name in process.RandomNumberGeneratorService.parameterNames_() if hasattr(getattr(process.RandomNumberGeneratorService, name), "initialSeed")},
         "globaltag": process.GlobalTag.globaltag.value(),
+        "rpc_geometry": options.rpcGeometry,
+        "rpc_geometry_xml": rpc_geometry_xml,
         "pt": [options.minPt, options.maxPt],
         "eta": [process.generator.PGunParameters.MinEta.value(), process.generator.PGunParameters.MaxEta.value()],
         "pdg": [options.pdgId],

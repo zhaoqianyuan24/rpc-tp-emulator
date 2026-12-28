@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+"""Audit the supplied EDM with FWLite without modifying or recreating products.
+The CLI reads DIGI labels and checks the event count and finite RecHits.
+Write one JSON report to a fresh path. Missing products or I/O failures abort.
+"""
 import ROOT
 from DataFormats.FWLite import Events, Handle
 import argparse
@@ -36,7 +40,7 @@ types = ['MuonDigiCollection<io_v1::RPCDetId,RPCDigiPhase2>',
          'edm::IdToHitRange<io_v1::RPCDetId,io_v1::RPCRecHit>',
          'std::vector<RPCFirmwareCluster>']
 handles = [Handle(t) for t in types]
-labels = ['simMuonRPCDigisPhase2', 'simMuonIRPCDigis', 'rpcRecHits', 'rpcFirmwareClusterProducer']
+labels = ['simMuonRPCDigisPhase2', 'simMuonIRPCDigis', 'rpcRecHits', 'simRpcTriggerPrimitiveDigisForEMTF']
 counts = {
     'events': 0,
     'rpc_digis': 0,

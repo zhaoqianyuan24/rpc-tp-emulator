@@ -1,3 +1,6 @@
+// TrackFinder owns configuration copied from a validated CMSSW parameter set. No event products are read here.
+// Construction resolves the firmware input and BX shifts, rejecting incompatible NN options via cms::Exception.
+// Collectors consume enabled sources only. Never substitute an offline source for a disabled firmware input.
 #ifndef L1Trigger_L1TMuonEndCapPhase2_EMTFConfiguration_h
 #define L1Trigger_L1TMuonEndCapPhase2_EMTFConfiguration_h
 
@@ -9,6 +12,7 @@ namespace emtf::phase2 {
   // Class
   class EMTFConfiguration {
   public:
+    // Copy parameters at setup. Do not retain the caller's parameter set or retry an invalid configuration.
     EMTFConfiguration(const edm::ParameterSet&);
 
     ~EMTFConfiguration();
@@ -46,7 +50,6 @@ namespace emtf::phase2 {
     int me0_bx_shift_;
 
     edm::InputTag csc_input_;
-    edm::InputTag rpc_input_;
     bool rpc_firmware_en_;
     edm::InputTag rpc_firmware_input_;
     edm::InputTag gem_input_;

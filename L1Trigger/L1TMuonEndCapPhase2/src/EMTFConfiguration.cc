@@ -1,3 +1,7 @@
+// Resolve TrackFinder inputs once per configuration. Event data and geometry belong to the collectors and converters.
+// The caller retains the parameter set. Invalid NN settings raise cms::Exception. Preserve BX shifts in clock units.
+// Disabled firmware excludes both RPC types and never requests an offline product.
+#include "FWCore/MessageLogger/interface/MessageLogger.h"
 #include <string>
 
 #include "FWCore/Framework/interface/Event.h"
@@ -39,11 +43,15 @@ EMTFConfiguration::EMTFConfiguration(const edm::ParameterSet& pset) {
   me0_bx_shift_ = pset.getParameter<int>("ME0InputBXShift");
 
   csc_input_ = pset.getParameter<edm::InputTag>("CSCInput");
-  rpc_input_ = pset.getParameter<edm::InputTag>("RPCInput");
   rpc_firmware_en_ = pset.getUntrackedParameter<bool>("RPCFirmwareEnabled", false);
   rpc_firmware_input_ = pset.getUntrackedParameter<edm::InputTag>("RPCFirmwareInput", edm::InputTag());
   if (rpc_nn_timing_en_ && (!rpc_en_ || !rpc_firmware_en_)) {
     throw cms::Exception("Configuration") << "RPCNNTimeEnabled requires RPCEnabled and RPCFirmwareEnabled.";
+  }
+  if (rpc_en_ && !rpc_firmware_en_) {
+    edm::LogWarning("EMTFRPCInput") << "RPCFirmwareEnabled is false. EMTF will skip RPC and iRPC. "
+                                    << "Use customise_rpc_firmware or configure RPCFirmwareInput and enable firmware.";
+    rpc_en_ = false;
   }
   gem_input_ = pset.getParameter<edm::InputTag>("GEMInput");
   me0_input_ = pset.getParameter<edm::InputTag>("ME0Input");

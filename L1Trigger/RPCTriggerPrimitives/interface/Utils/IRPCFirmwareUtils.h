@@ -1,6 +1,8 @@
 /**
  * \file
- * \brief iRPC trigger primitive time and position encoding.
+ * Producers and EMTF share pure iRPC code conversions using RPC geometry.
+ * Times use ns or explicit ticks. Positions use one-based strip centers and cm.
+ * Invalid position or TP phase codes throw. Do not apply a readout-half offset here.
  * \author Qianyuan Zhao <qianyuan.zhao@cern.ch>, CERN RPC Group,
  *         Institute of High Energy Physics (IHEP).
  */
@@ -12,6 +14,7 @@
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "DataFormats/GeometryVector/interface/LocalPoint.h"
@@ -21,7 +24,7 @@
 
 namespace emtf::phase2::irpc {
 
-  constexpr int kHalfChamberStrips = 48;
+  constexpr int kChamberStrips = 96;
   constexpr int kYSegments = 16;
   constexpr double kTdcCoarseWidthNs = 2.5;
   constexpr int kTdcFineBins = 256;
@@ -51,51 +54,29 @@ namespace emtf::phase2::irpc {
     return {static_cast<uint16_t>(coarse), static_cast<uint8_t>(fine)};
   }
 
-  // The firmware x code has 48 strip centers and 47 strip gaps:
-  // strip_code = 2*strip, gap_code = strip_left + strip_right.
-  inline std::pair<int, int> xCodeToLocalStripSpan(int x_code) {
-    if (x_code < 2 || x_code > 96)
-      return {-1, -1};
-    if ((x_code & 1) == 0) {
-      const int strip = x_code / 2;
-      return {strip, strip};
-    }
-    const int left = x_code / 2;
-    return {left, left + 1};
+  // Odd Y codes denote one of 16 segment centers. Invalid codes and gaps return false.
+  inline constexpr bool yCodeIsSegment(int y_code) {
+    return y_code >= 1 && y_code < 2 * kYSegments && (y_code & 1) != 0;
   }
 
-  // The y code has 16 segment centers and 15 segment gaps.  Segment indices
-  // are zero-based, so a single segment is 2*segment and a gap is odd.
-  inline bool yCodeIsSegment(int y_code) { return y_code >= 0 && y_code < 31 && (y_code & 1) == 0; }
-
-  inline double yCodeToLocalY(const RPCRoll& roll, int y_code) {
-    if (y_code < 0 || y_code > 30)
-      return 0.;
-    const double length = roll.specificTopology().stripLength();
-    const double segment = length / kYSegments;
-    const int index = y_code / 2;
-    const double center_index = yCodeIsSegment(y_code) ? index + 0.5 : index + 1.;
-    return -length / 2. + center_index * segment;
+  // Map Y (1..31) to cm for a positive roll height in cm. Code 16 is the central gap.
+  // Pure conversion by value. Invalid codes throw std::out_of_range to avoid fake central hits.
+  inline double yCodeToLocalY(double height, int y_code) {
+    if (y_code < 1 || y_code >= 2 * kYSegments)
+      throw std::out_of_range("Cannot decode iRPC TP Y code " + std::to_string(y_code) + " outside 1..31");
+    return height * (y_code - kYSegments) / (2. * kYSegments);
   }
 
-  // Decode the firmware x/y codes to a roll-local point.  strip_offset is
-  // supplied by the chamber mapping because the 10-degree half-chamber
-  // orientation is detector/firmware metadata, not encoded in x_code.
-  inline LocalPoint decodeLocalPoint(const RPCRoll& roll, int x_code, int y_code, int strip_offset) {
-    const auto span = xCodeToLocalStripSpan(x_code);
-    const double y = yCodeToLocalY(roll, y_code);
-    if (span.first < 1 || span.second > kHalfChamberStrips)
-      return LocalPoint(0., y, 0.);
-
-    const int first = strip_offset + span.first;
-    const int last = strip_offset + span.second;
-    const double strip_midpoint = (first + last) / 2.;
-    return ::rpc::stripgeom::localPoint(roll, strip_midpoint, y);
+  // Decode X (1..191) at Y (1..31) on the borrowed roll so the local pitch follows the trapezoid.
+  // Return a point in cm by value without changing geometry. Invalid codes propagate as std::out_of_range.
+  inline LocalPoint decodeLocalPoint(const RPCRoll& roll, int x_code, int y_code) {
+    if (x_code < 1 || x_code >= 2 * kChamberStrips || x_code >= 2 * roll.nstrips())
+      throw std::out_of_range("Cannot decode iRPC TP X code " + std::to_string(x_code) + " for this roll");
+    const double y = yCodeToLocalY(roll.specificTopology().stripLength(), y_code);
+    return ::rpc::stripgeom::localPoint(roll, 0.5 * (x_code + 1), y);
   }
 
-  // A reconstructed TP time uses a 25 ns BX and a 6-bit in-BX word:
-  // four coarse bits count 2.5 ns within the BX and two fine bits count
-  // 0.625 ns. The phase begins 12.5 ns before the BX center.
+  // Bits [5:2] are coarse and [1:0] fine. The 40 bins start 12.5 ns before the BX center.
   struct EncodedTPTime {
     int bx;
     uint8_t code;
@@ -111,9 +92,7 @@ namespace emtf::phase2::irpc {
   inline EncodedTPTime packShiftedTPBins(int32_t tp_bins) {
     const int32_t bx = floorDivide(tp_bins, kTPBinsPerBX);
     const int32_t within_bx = tp_bins - bx * kTPBinsPerBX;
-    const auto coarse = static_cast<uint8_t>(within_bx / 4);
-    const auto fine = static_cast<uint8_t>(within_bx % 4);
-    return {static_cast<int>(bx), static_cast<uint8_t>((fine << 4) | coarse)};
+    return {static_cast<int>(bx), static_cast<uint8_t>(within_bx)};
   }
 
   // 12.5 ns is exactly 20 bins, so relocating the BX boundary preserves the
@@ -122,20 +101,16 @@ namespace emtf::phase2::irpc {
     return packShiftedTPBins(floorDivide(half_ticks, kHalfTicksPerTPBin) + kTPBinsPerHalfBX);
   }
 
-  constexpr int32_t tpPhaseBins(uint8_t code) { return 4 * (code & 0xf) + ((code >> 4) & 0x3); }
-
-  // Archived words store phase from the clock boundary. Move the origin
-  // once, at the input boundary, before downstream code interprets the word.
-  inline EncodedTPTime centerLegacyTPTime(int bx, uint8_t code) {
-    auto centered = packShiftedTPBins(tpPhaseBins(code) + kTPBinsPerHalfBX);
-    centered.bx += bx;
-    return centered;
+  // Combine the validated TP fields by value for both EMTF and the ntuple. No TDC truncation here.
+  // Coarse is 0..9 and fine is 0..3. The result is a 0..39 phase with no state or exceptions.
+  constexpr uint8_t packTPTimeFields(uint8_t coarse, uint8_t fine) noexcept {
+    return static_cast<uint8_t>((coarse << 2) | fine);
   }
 
-  // Pack coarse/fine fields literally; the caller must already have converted
-  // the full coarse counter to its position within the 25 ns BX.
-  inline uint8_t packTPTime(uint8_t coarse16, uint8_t fine8) {
-    return static_cast<uint8_t>(((fine8 >> 6) & 0x3) << 4 | (coarse16 & 0xf));
+  // For a BX-relative coarse nibble (0..9) and a raw 8-bit TDC fraction, only the top two fine bits survive.
+  // Both values are copied. Return a phase in 0..39 without changing the BX or throwing.
+  constexpr uint8_t packTPTime(uint8_t coarse, uint8_t fine8) noexcept {
+    return packTPTimeFields(coarse & 0xf, fine8 >> 6);
   }
 
   // A complete endpoint word is 16 coarse bits followed by 8 fine bits.
@@ -204,9 +179,12 @@ namespace emtf::phase2::irpc {
     return signed_ticks * lut_word_lsb_ns;
   }
 
-  // The coarse field is the 2.5 ns count within this BX (0..9).
+  // Restore ns relative to the input clock from a signed BX and its unsigned phase, both by value.
+  // Reject unused codes with std::out_of_range so they cannot alias a valid time in the next BX.
   inline double decodeTPTime(int bx, uint8_t code) {
-    return 25. * bx + 0.625 * (tpPhaseBins(code) - kTPBinsPerHalfBX);
+    if (code >= kTPBinsPerBX)
+      throw std::out_of_range("Cannot decode iRPC TP phase " + std::to_string(code) + " at BX " + std::to_string(bx));
+    return 25. * bx + 0.625 * (code - kTPBinsPerHalfBX);
   }
 
   // Geometry-based y reconstruction using the same HR-minus-LR algorithm.

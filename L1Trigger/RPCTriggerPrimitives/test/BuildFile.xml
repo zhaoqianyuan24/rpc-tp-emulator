@@ -8,6 +8,7 @@
 </bin>
 
 <library file="RPCFirmwareSyntheticDigis.cc" name="testRPCFirmwareSyntheticDigis">
+  <use name="DataFormats/MuonDetId"/>
   <use name="DataFormats/RPCDigi"/>
   <use name="FWCore/Framework"/>
   <use name="FWCore/ParameterSet"/>

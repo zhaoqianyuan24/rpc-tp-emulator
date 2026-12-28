@@ -15,6 +15,7 @@
 #include "Geometry/RPCGeometry/interface/RPCGeometry.h"
 #include "Geometry/Records/interface/MuonGeometryRecord.h"
 #include "DataFormats/MuonDetId/interface/RPCDetId.h"
+#include "DataFormats/RPCDigi/interface/RPCDigiPhase2Time.h"
 #include "SimMuon/RPCDigitizer/src/RPCSimSetUp.h"
 #include "SimDataFormats/TrackingHit/interface/PSimHit.h"
 
@@ -320,13 +321,7 @@ int RPCSynchronizer::getBX(float time) {
 }
 
 std::pair<int, int> RPCSynchronizer::getBX_SBX(float time) {
-  const float LB_clock = 25.;             // 25 ns
-  const float LB_precise_clock = 1.5625;  // 25./16. = 1.5625 ns
-  int BX = static_cast<int>(std::floor(time / LB_clock));
-  double dt = time - BX * LB_clock;
-  int SBX = int(dt / LB_precise_clock);
-  auto tdc = std::make_pair(BX, SBX);
-  return tdc;
+  return RPCDigiPhase2Time::encode(time);
 }
 
 std::tuple<int, int, int> RPCSynchronizer::getBX_SBX_fine_time(float time) {

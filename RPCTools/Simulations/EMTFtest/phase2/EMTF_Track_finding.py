@@ -15,6 +15,7 @@ from Configuration.Eras.Era_Phase2C26I13M9_cff import Phase2C26I13M9
 from Configuration.Eras.Modifier_phase2_rpc_devel_cff import phase2_rpc_devel
 from FWCore.ParameterSet.VarParsing import VarParsing
 from RPCTools.Simulations.emtfWorkflow import RPC_INPUT_TAGS, set_rpc_input
+from RPCTools.Simulations.rpcGeometry import DEFAULT_RPC_GEOMETRY, set_rpc_geometry
 
 options = VarParsing()
 options.register("maxEvents", -1, VarParsing.multiplicity.singleton,
@@ -29,6 +30,8 @@ options.register("rpcInputA", "all", VarParsing.multiplicity.singleton,
                  VarParsing.varType.string, "RPC input mode for EMTF A")
 options.register("rpcInputB", "rpc", VarParsing.multiplicity.singleton,
                  VarParsing.varType.string, "RPC input mode for EMTF B")
+options.register("rpcGeometry", DEFAULT_RPC_GEOMETRY, VarParsing.multiplicity.singleton,
+                 VarParsing.varType.string, "D128 RPC XML version used to generate the input EDM (v6 or v7)")
 options.parseArguments()
 modes = (options.rpcInputA, options.rpcInputB)
 if any(mode not in RPC_INPUT_TAGS for mode in modes):
@@ -55,6 +58,8 @@ for fragment in (
 ):
     process.load(fragment)
 
+set_rpc_geometry(process, options.rpcGeometry)
+
 process.GlobalTag = GlobalTag(process.GlobalTag, "auto:phase2_realistic_T35", "")
 process.source = cms.Source(
     "PoolSource",
@@ -62,9 +67,7 @@ process.source = cms.Source(
     inputCommands=cms.untracked.vstring(
         "drop *",
         "keep *_genParticles_*_DIGI",
-        "keep *_RPCTPproducer_*_DIGI",
-        "keep *_iRPCTPproducer_*_DIGI",
-        "keep *_rpcFirmwareClusterProducer_*_DIGI",
+        *(f"keep *_{tag}_*_DIGI" for tag in RPC_INPUT_TAGS.values() if tag),
         "keep *_simCscTriggerPrimitiveDigisForEMTF_MPCSORTED_DIGI",
         "keep *_simMuonGEMPadDigiClusters_*_DIGI",
         "keep *_me0TriggerConvertedPseudoDigis_*_DIGI",

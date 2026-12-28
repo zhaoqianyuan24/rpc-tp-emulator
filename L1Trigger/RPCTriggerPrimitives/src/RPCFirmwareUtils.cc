@@ -1,15 +1,13 @@
+// Stateless RPC conversions for TP validation and EMTF geometry. No detector or event dependencies.
+// Map half-strip codes to center neighbors, roll codes to roll pairs and sub-BX codes to validity.
+// Out-of-range inputs return sentinels or false. Never infer cluster endpoints from X alone.
 #include "L1Trigger/RPCTriggerPrimitives/interface/Utils/RPCFirmwareUtils.h"
 
 namespace emtf::phase2::rpcfw {
   std::pair<int, int> xCodeToStripSpan(int x_code) {
-    if (x_code < 2 || x_code > 64)
+    if (x_code < 1 || x_code >= 2 * kStripsPerRoll)
       return {-1, -1};
-    if ((x_code & 1) == 0) {
-      const int strip = x_code / 2;
-      return {strip, strip};
-    }
-    const int first = x_code / 2;
-    return {first, first + 1};
+    return {(x_code + 1) / 2, x_code / 2 + 1};
   }
 
   bool yCodeToRollSpan(int y_code, int& first_roll, int& last_roll) {

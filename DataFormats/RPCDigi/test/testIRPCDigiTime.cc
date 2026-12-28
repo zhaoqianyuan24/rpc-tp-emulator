@@ -1,6 +1,12 @@
+// Exercise Digi time conversions with owned words in memory, independent of geometry and TP producers.
+// main returns zero on success and propagates failures to the test runner. Use ns and one-based strips.
 #include <cmath>
-#include <utility>
+#include <limits>
+#include <set>
 #include <stdexcept>
+#include <string>
+#include <utility>
+
 #include "DataFormats/RPCDigi/interface/IRPCDigi.h"
 #include "DataFormats/RPCDigi/interface/IRPCDigiTime.h"
 #include "DataFormats/RPCDigi/interface/RPCDigiPhase2Time.h"
@@ -38,6 +44,55 @@ int main() {
     RPCDigiPhase2 rpc(1, -1, sub);
     if (RPCDigiPhase2Time(rpc).time() != -25. + sub * (25. / 16.))
       throw std::runtime_error("ordinary RPC precision changed");
+  }
+  struct CenteredCase {
+    double time;
+    int bx;
+    int subBX;
+    double decodedTime;
+  };
+  const CenteredCase cases[] = {
+      {-37.5, -1, -8, -37.5},
+      {-25., -1, 0, -25.},
+      {std::nextafter(-12.5, -13.), -1, 7, -14.0625},
+      {-12.5, 0, -8, -12.5},
+      {-12.49, 0, -8, -12.5},
+      {-3.5, 0, -3, -4.6875},
+      {-3.125, 0, -2, -3.125},
+      {-0.01, 0, -1, -1.5625},
+      {0., 0, 0, 0.},
+      {1.5, 0, 0, 0.},
+      {12.49, 0, 7, 10.9375},
+      {std::nextafter(12.5, 12.), 0, 7, 10.9375},
+      {12.5, 1, -8, 12.5},
+      {37.5, 2, -8, 37.5},
+  };
+  for (const auto& c : cases) {
+    const auto [bx, subBX] = RPCDigiPhase2Time::encode(c.time);
+    const RPCDigiPhase2 rpc(1, bx, subBX);
+    if (bx != c.bx || subBX != c.subBX || RPCDigiPhase2Time(rpc).time() != c.decodedTime)
+      throw std::runtime_error("RPC centered encoding failed at " + std::to_string(c.time) + " ns");
+  }
+  for (int tick = -80; tick <= 80; ++tick) {
+    const double t = tick * 1.5625;
+    const auto [bx, subBX] = RPCDigiPhase2Time::encode(t);
+    if (bx != std::floor((t + 12.5) / 25.) || subBX < -8 || subBX > 7 || 16 * bx + subBX != tick)
+      throw std::runtime_error("RPC centered BX changed tick " + std::to_string(tick));
+  }
+  std::set<RPCDigiPhase2> digis;
+  for (double time : {-1., 1., 25.}) {
+    const auto [bx, subBX] = RPCDigiPhase2Time::encode(time);
+    digis.emplace(13, bx, subBX);
+  }
+  if (digis.size() != 2)
+    throw std::runtime_error("RPC strip 13 must retain one Digi in each of BX 0 and BX 1");
+  for (double time : {std::numeric_limits<double>::quiet_NaN(), 1.e12, -1.e12}) {
+    try {
+      RPCDigiPhase2Time::encode(time);
+    } catch (const std::out_of_range&) {
+      continue;
+    }
+    throw std::runtime_error("RPC accepted invalid Digi time " + std::to_string(time) + " ns");
   }
   return 0;
 }

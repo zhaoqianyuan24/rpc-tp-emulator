@@ -49,7 +49,7 @@ private:
   bool useIRPCDigis_ = false;
   double irpcSignalSpeed_ = 0.572 * 29.9792458;
   double irpcEndpointJitter_ = 0.05;
-  double irpcEndpointWalk_ = 0.1;
+  double irpcEndpointWalk_ = 0.130;
   double irpcIntrinsicTimeResolution_ = 0.5;
   bool hrAtPositiveYEnd_ = true;
   edm::ESGetToken<RPCMaskedStrips, RPCMaskedStripsRcd> theReadoutMaskedStripsToken;

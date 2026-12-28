@@ -1,11 +1,13 @@
-#include <initializer_list>
 /**
  * \file
- * \brief Flat, truth-aware RPC/iRPC performance output for simulation tests.
+ * Validation reads borrowed simulation products and geometry, never feeds EMTF.
+ * analyze writes ROOT rows in cm and ns. Framework errors abort invalid input.
+ * TP size counts strip numbers from first to last inclusive. Store x_code = first + last - 1 unchanged.
  * \author Qianyuan Zhao <qianyuan.zhao@cern.ch>, CERN RPC Group, IHEP.
  */
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include "CommonTools/UtilAlgos/interface/TFileService.h"
@@ -43,7 +45,7 @@ public:
         rpcToken_(consumes<RPCDigiPhase2Collection>(edm::InputTag("simMuonRPCDigisPhase2"))),
         irpcToken_(consumes<IRPCDigiCollection>(edm::InputTag("simMuonIRPCDigis"))),
         recToken_(consumes<RPCRecHitCollection>(edm::InputTag("rpcRecHits"))),
-        tpToken_(consumes<RPCFirmwareClusterCollection>(edm::InputTag("rpcFirmwareClusterProducer"))),
+        tpToken_(consumes<RPCFirmwareClusterCollection>(edm::InputTag("simRpcTriggerPrimitiveDigisForEMTF"))),
         rpcLinkToken_(consumes<Links>(edm::InputTag("simMuonRPCDigisPhase2", "RPCDigiPhase2SimLink"))),
         irpcLinkToken_(consumes<Links>(edm::InputTag("simMuonIRPCDigis", "IRPCDigiSimLink"))),
         geometryToken_(esConsumes<RPCGeometry, MuonGeometryRecord>()),
@@ -94,11 +96,11 @@ public:
     rec_->Branch("xy", &row_.xy);
     rec_->Branch("yy", &row_.yy);
     rec_->Branch("time_error", &row_.timeError);
+    tp_->Branch("last", &row_.last);
     tp_->Branch("x_code", &row_.xCode);
     tp_->Branch("y_code", &row_.yCode);
     tp_->Branch("coarse", &row_.coarse);
     tp_->Branch("fine", &row_.fine);
-    tp_->Branch("partition", &row_.partition);
     for (auto field : std::initializer_list<std::pair<const char*, int*>>{{"bx_hr", &row_.bxHR},
                                                                           {"bx_lr", &row_.bxLR},
                                                                           {"sbx_hr", &row_.sbxHR},
@@ -253,25 +255,25 @@ public:
     }
     for (const auto& tp : event.get(tpToken_)) {
       if (!tp.isValid())
-        throw cms::Exception("RPCPerformance") << "Invalid TP";
+        throw cms::Exception("RPCPerformance") << "Cannot analyze invalid or unsupported TP for DetId " << tp.rawId()
+                                               << " in event " << event.id() << ". Regenerate TPs from Digis.";
       const RPCDetId id(tp.rawId());
       base(event, id);
       ++nTP;
       row_.size = tp.size();
       row_.bx = tp.bx();
+      const auto [first, last] = tp.stripRange();
+      row_.first = first;
+      row_.last = last;
       row_.xCode = tp.xCode();
       row_.yCode = tp.yCode();
       row_.coarse = tp.timeCoarse();
       row_.fine = tp.timeFine();
-      row_.partition = tp.halfChamber();
       const auto& roll = checkedRoll(geometry, id);
       if (tp.isIRPC()) {
-        row_.first = (int(tp.xCode()) - int(tp.size()) + 1) / 2 + 48 * tp.halfChamber();
-        const uint8_t word = (tp.timeFine() << 4) | tp.timeCoarse();
-        const auto centered = tp.hasCenteredIRPCBX() ? emtf::phase2::irpc::EncodedTPTime{tp.bx(), word}
-                                                     : emtf::phase2::irpc::centerLegacyTPTime(tp.bx(), word);
-        row_.time = emtf::phase2::irpc::decodeTPTime(centered.bx, centered.code);
-        point(geometry, id, emtf::phase2::irpc::decodeLocalPoint(roll, tp.xCode(), tp.yCode(), 48 * tp.halfChamber()));
+        const uint8_t word = emtf::phase2::irpc::packTPTimeFields(tp.timeCoarse(), tp.timeFine());
+        row_.time = emtf::phase2::irpc::decodeTPTime(tp.bx(), word);
+        point(geometry, id, emtf::phase2::irpc::decodeLocalPoint(roll, row_.xCode, tp.yCode()));
       } else {
         row_.time = 25. * tp.bx() + tp.subBX() * (25. / 16.) - 12.5;
         const auto span = emtf::phase2::rpcfw::xCodeToStripSpan(tp.xCode());
@@ -313,9 +315,9 @@ private:
     uint32_t run = 0, lumi = 0, rawid = 0, chamber = 0;
     unsigned long long event = 0;
     int region = 0, station = 0, ring = 0, roll = 0, tech = 0;
-    int track = 0, pdg = 0, primary = 0, strip = 0, bx = 0, first = 0, size = 0;
+    int track = 0, pdg = 0, primary = 0, strip = 0, bx = 0, first = 0, last = 0, size = 0;
     int bxHR = 0, bxLR = 0, sbxHR = 0, sbxLR = 0, fineHR = 0, fineLR = 0;
-    int xCode = 0, yCode = 0, coarse = 0, fine = 0, partition = 0;
+    int xCode = 0, yCode = 0, coarse = 0, fine = 0;
     int nPrimary = 0, nSim = 0, nDigi = 0, nRec = 0, nTP = 0, singlePrimary = 0;
     double pt = 0., eta = 0., phi = 0., tof = 0., timeRef = 0., time = 0.;
     double x = 0., y = 0., cx = 0., cy = 0., height = 0., length = 0., x0 = 0., slope = 0.;

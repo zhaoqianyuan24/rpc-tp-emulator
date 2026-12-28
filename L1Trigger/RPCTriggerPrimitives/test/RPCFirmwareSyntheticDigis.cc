@@ -1,8 +1,12 @@
+// Test-only EDM source for native RPC inputs. A borrowed geometry fixes endpoint delays in ns.
+// produce transfers both collections to the event or throws on incompatible geometry.
+// Never feed these artificial edge cases to physics validation.
 #include <cmath>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "DataFormats/MuonDetId/interface/RPCDetId.h"
 #include "DataFormats/RPCDigi/interface/IRPCDigiCollection.h"
 #include "DataFormats/RPCDigi/interface/RPCDigiPhase2Collection.h"
 #include "L1Trigger/RPCTriggerPrimitives/interface/Utils/IRPCFirmwareUtils.h"
@@ -17,7 +21,7 @@
 #include "Geometry/RPCGeometry/interface/RPCRoll.h"
 #include "Geometry/RPCGeometry/interface/RPCStripGeometry.h"
 
-// Synthetic inputs exercise independent rolls, both 48-strip partitions,
+// Synthetic inputs exercise independent rolls, a cluster across strips 48 and 49,
 // over-capacity BXs, and a cluster whose hits straddle the BX boundary.
 class RPCFirmwareSyntheticDigis : public edm::stream::EDProducer<> {
 public:
@@ -51,8 +55,18 @@ public:
              {2, -1.3}, {10, -0.12}, {11, 0.08}, {20, 1.2}, {30, 2.2}, {40, 3.2}, {50, 4.2}, {55, 5.2}, {70, 26.2}})
       add(rolls[0], hit.first, hit.second);
     add(rolls[1], 5, 1.2);
+    add(rolls[1], 48, 2.0);
+    add(rolls[1], 49, 2.1);
     event.put(std::move(digis));
-    event.put(std::make_unique<RPCDigiPhase2Collection>(), "RPC");
+
+    // Three hits cover two strip numbers. The earliest hit shares strip 4 with the other roll.
+    auto rpc = std::make_unique<RPCDigiPhase2Collection>();
+    const RPCDetId firstRoll(1, 2, 3, 1, 1, 1, 1);
+    const RPCDetId secondRoll(1, 2, 3, 1, 1, 1, 2);
+    rpc->insertDigi(firstRoll, RPCDigiPhase2(4, 0, 0));
+    rpc->insertDigi(secondRoll, RPCDigiPhase2(4, 0, -1));
+    rpc->insertDigi(secondRoll, RPCDigiPhase2(5, 0, 1));
+    event.put(std::move(rpc), "RPC");
   }
 
 private:
