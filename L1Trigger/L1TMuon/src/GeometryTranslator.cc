@@ -138,7 +138,7 @@ namespace {
     if (first == last)
       return a;
 
-    // Odd roll codes straddle two rolls with distinct local frames. Average only after projection.
+    // Even roll codes straddle two rolls with distinct local frames. Average only after projection.
     const auto b = rollPoint(last);
     return GlobalPoint((a.x() + b.x()) / 2., (a.y() + b.y()) / 2., (a.z() + b.z()) / 2.);
   }

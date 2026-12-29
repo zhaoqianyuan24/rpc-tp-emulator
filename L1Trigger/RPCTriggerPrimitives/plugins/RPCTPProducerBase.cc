@@ -90,9 +90,9 @@ namespace {
         last_y = std::max(last_y, sorted[i].y_segment);
       }
 
+      // Both detectors number segments from zero internally and reserve TP Y code zero.
+      const uint8_t y_code = static_cast<uint8_t>(first_y + last_y + 1);
       if (is_irpc) {
-        // Only Y reserves code zero. Internal segment indices start at zero.
-        const uint8_t y_code = static_cast<uint8_t>(first_y + last_y + 1);
         const auto earliest =
             std::min_element(sorted.begin() + begin, sorted.begin() + end, [](const T& a, const T& b) {
               return a.corrected_time_half_ticks < b.corrected_time_half_ticks;
@@ -119,7 +119,7 @@ namespace {
         output.push_back(RPCFirmwareCluster::makeRPC(rawid,
                                                      earliest.bx,
                                                      x_code,
-                                                     static_cast<uint8_t>(first_y + last_y),
+                                                     y_code,
                                                      earliest.sub_bx,
                                                      cluster_size));
       }

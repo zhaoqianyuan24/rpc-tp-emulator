@@ -12,14 +12,10 @@ namespace emtf::phase2::rpcfw {
   }
 
   bool yCodeToRollSpan(int y_code, int& first_roll, int& last_roll) {
-    if (y_code < 0 || y_code > 4)
+    if (y_code < 1 || y_code >= 2 * kRolls)
       return false;
-    if ((y_code & 1) == 0) {
-      first_roll = last_roll = y_code / 2 + 1;
-    } else {
-      first_roll = (y_code + 1) / 2;
-      last_roll = first_roll + 1;
-    }
+    first_roll = (y_code + 1) / 2;
+    last_roll = y_code / 2 + 1;
     return true;
   }
 

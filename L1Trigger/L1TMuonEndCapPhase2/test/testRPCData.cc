@@ -1,6 +1,6 @@
 // Check the L1 muon RPCData adapter with owned inputs and no event or geometry services.
 // main() compares inclusive strip numbers, unshifted BX and times in ns. Failures propagate as exceptions.
-// Legacy inputs must never be interpreted as firmware codes, including code zero.
+// Legacy inputs must never be interpreted as firmware codes, including X code zero.
 #include <stdexcept>
 
 #include "DataFormats/L1TMuon/interface/CPPFDigi.h"
@@ -37,11 +37,11 @@ int main() {
   const RPCDetId irpc(-1, 1, 3, 1, 1, 1, 1);
   for (int bx : {-1, 0, 1}) {
     for (int phase = 0; phase < 16; ++phase) {
-      const TP tp(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), bx, 7, 1, phase, 2));
+      const TP tp(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), bx, 7, 2, phase, 2));
       const auto data = tp.getRPCData();
       require(data.firmware == Firmware::kRPC && data.valid && !data.isCPPF, "RPC source");
       require(data.strip_low == 4 && data.strip_hi == 5 && tp.getStrip() == 4, "RPC strip interval");
-      require(data.x_code == 7 && data.y_code == 1, "RPC roll gap");
+      require(data.x_code == 7 && data.y_code == 2, "RPC roll gap");
       require(data.time_code == phase && tp.getBX() == bx && data.time == 25. * bx + (phase - 8) * 1.5625,
               "RPC phase or unshifted BX");
     }
@@ -61,15 +61,18 @@ int main() {
   }
 
   for (int count = 1; count <= 8; ++count) {
-    const auto word = RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 2 * (12 - 1) + count - 1, 2, 8, count);
+    const auto word = RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 2 * (12 - 1) + count - 1, 3, 8, count);
     const auto data = TP(rpc, word).getRPCData();
     require(data.strip_low == 12 && data.strip_hi == 12 + count - 1, "RPCData must use the decoded strip count");
   }
-  const TP rpcFirst(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 0, 0, 0, 1));
-  const TP rpcLast(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 62, 4, 15, 1));
+  const TP rpcFirst(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 0, 1, 0, 1));
+  const TP rpcLast(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 62, 5, 15, 1));
   require(rpcFirst.getRPCData().valid && rpcFirst.getRPCData().x_code == 0 && rpcFirst.getStrip() == 1, "RPC strip 1");
   require(rpcLast.getStrip() == 32 && rpcLast.getRPCData().x_code == 62, "RPC strip 32");
-  requireRejected(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 63, 0, 0, 2));
+  require(rpcFirst.getRPCData().y_code == 1 && rpcLast.getRPCData().y_code == 5, "RPC outer rolls");
+  requireRejected(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 63, 1, 0, 2));
+  for (int bad : {0, 6, 7})
+    requireRejected(rpc, RPCFirmwareCluster::makeRPC(rpc.rawId(), 0, 0, bad, 0, 1));
   const TP zero(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 0, 1, 0, 0, 1));
   require(zero.getRPCData().valid && zero.getRPCData().x_code == 0 && zero.getStrip() == 1, "iRPC strip 1");
   requireRejected(irpc, RPCFirmwareCluster::makeIRPC(irpc.rawId(), 0, 191, 1, 0, 0, 2));

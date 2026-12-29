@@ -110,7 +110,7 @@ int main() {
   for (int size = 1; size <= 8; ++size) {
     for (int first = 1; first + size - 1 <= rpcfw::kStripsPerRoll; ++first) {
       const int last = first + size - 1;
-      for (int roll_code = 0; roll_code <= 4; ++roll_code) {
+      for (int roll_code = 1; roll_code <= 5; ++roll_code) {
         for (int phase = 0; phase < 16; ++phase) {
           const int x = first + last - 2;
           const auto tp = RPCFirmwareCluster::makeRPC(123, 0, x, roll_code, phase, size);
@@ -126,12 +126,15 @@ int main() {
       }
     }
   }
-  require(RPCFirmwareCluster::makeRPC(123, 0, 0, 0, 0, 1).rpcWord() == 0, "zero is a valid RPC slot");
-  require(RPCFirmwareCluster::makeRPC(123, 0, 0, 7, 0, 1).rpcWord() == 0x0007, "RPC invalid roll");
+  require(RPCFirmwareCluster::makeRPC(123, 0, 0, 1, 0, 1).rpcWord() == 1, "RPC first roll at X zero");
+  for (int bad : {0, 6, 7, 255}) {
+    const auto invalid = RPCFirmwareCluster::makeRPC(123, 0, 0, bad, 0, 1);
+    require(!invalid.isValid() && invalid.rpcWord() == 0x0007, "RPC invalid roll");
+  }
   require(RPCFirmwareCluster::makeRPC(123, 0, 7, 1, 7, 1).rpcWord() == 0x0007, "RPC inconsistent X parity");
   require(!RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, 2).isValid(), "RPC even count at strip center");
   require(!RPCFirmwareCluster::makeRPC(123, 0, 8, 1, 7, 9).isValid(), "RPC oversized cluster cannot alias size 7");
-  const auto two_rolls = RPCFirmwareCluster::makeRPC(123, 0, 7, 1, 7, 2);
+  const auto two_rolls = RPCFirmwareCluster::makeRPC(123, 0, 7, 2, 7, 2);
   require(two_rolls.isValid() && two_rolls.size() == 2 && two_rolls.stripRange() == std::make_pair(4, 5),
           "RPC strips 4 and 5 remain two strips across rolls");
   for (int bad : {0, 1, 3, 9})
@@ -303,31 +306,37 @@ int main() {
       const auto candidate = RPCFirmwareCluster::makeIRPC(123, 0, 0, 1, coarse, fine, 1);
       require(candidate.isValid() == (coarse < 10), "iRPC in-BX coarse codes 10..15 are invalid");
     }
-    require(RPCFirmwareCluster::makeRPC(123, 0, 0, 0, coarse, 1).isValid(), "ordinary RPC keeps all 16 sub-BX codes");
+    require(RPCFirmwareCluster::makeRPC(123, 0, 0, 1, coarse, 1).isValid(), "ordinary RPC keeps all 16 sub-BX codes");
   }
 
   require(!RPCFirmwareCluster::makeIRPC(123, 0, 95, 6, 9, 4, 2).isValid(), "invalid iRPC fine time");
-  const auto rpc_cluster = RPCFirmwareCluster::makeRPC(123, 0, 62, 4, 15, 1);
+  const auto rpc_cluster = RPCFirmwareCluster::makeRPC(123, 0, 62, 5, 15, 1);
   require(rpc_cluster.isValid() && rpc_cluster.isRPC() && rpc_cluster.subBX() == 15, "valid RPC firmware cluster");
   for (int code = 0; code <= 62; ++code) {
     const auto [left, right] = rpcfw::xCodeToStripSpan(code);
     require(left + right == code + 2 && right - left == (code & 1), "RPC centers and gaps from 0 to 62");
   }
   require(rpcfw::xCodeToStripSpan(-1) == std::make_pair(-1, -1), "negative RPC code");
-  require(!RPCFirmwareCluster::makeRPC(123, 0, 63, 0, 8, 2).isValid(), "gap past strip 32");
+  require(!RPCFirmwareCluster::makeRPC(123, 0, 63, 1, 8, 2).isValid(), "gap past strip 32");
   for (int bad : {63, 64, 255}) {
-    require(!RPCFirmwareCluster::makeRPC(123, 0, bad, 0, 8, 1).isValid(), "RPC invalid x code");
+    require(!RPCFirmwareCluster::makeRPC(123, 0, bad, 1, 8, 1).isValid(), "RPC invalid x code");
     require(rpcfw::xCodeToStripSpan(bad) == std::make_pair(-1, -1), "RPC invalid center");
   }
-  const auto wide = RPCFirmwareCluster::makeRPC(123, 0, 13, 3, 6, 4);
+  const auto wide = RPCFirmwareCluster::makeRPC(123, 0, 13, 4, 6, 4);
   require(wide.isValid() && wide.stripRange() == std::make_pair(6, 9) &&
               rpcfw::xCodeToStripSpan(wide.xCode()) == std::make_pair(7, 8),
           "RPC cluster endpoints differ from the strips used for center interpolation");
-  int first_roll = 0;
-  int last_roll = 0;
-  require(rpcfw::yCodeToRollSpan(2, first_roll, last_roll) && first_roll == 2 && last_roll == 2,
-          "RPC middle roll code");
-  require(rpcfw::yCodeToRollSpan(3, first_roll, last_roll) && first_roll == 2 && last_roll == 3, "RPC roll gap code");
+  constexpr int roll_spans[5][2] = {{1, 1}, {1, 2}, {2, 2}, {2, 3}, {3, 3}};
+  for (int code = 1; code <= 5; ++code) {
+    int first = 0, last = 0;
+    require(rpcfw::yCodeToRollSpan(code, first, last) && first == roll_spans[code - 1][0] &&
+                last == roll_spans[code - 1][1],
+            "RPC one-based Y centers and gaps");
+  }
+  for (int bad : {-1, 0, 6, 7, 255}) {
+    int first = 1, last = 2;
+    require(!rpcfw::yCodeToRollSpan(bad, first, last) && first == 1 && last == 2, "invalid RPC Y changed roll span");
+  }
   require(rpcfw::validSubBX(15) && !rpcfw::validSubBX(16), "RPC 4-bit sub-BX range");
   IRPCDigi digi(2, uint16_t(0x2345), uint16_t(0x1234), uint8_t(0xCD), uint8_t(0xAB));
   require(digi.strip() == 2 && digi.coarseHR() == 0x1234 && digi.fineLR() == 0xCD, "full double-ended firmware input");

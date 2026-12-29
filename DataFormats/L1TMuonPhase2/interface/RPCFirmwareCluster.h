@@ -23,13 +23,13 @@ public:
   RPCFirmwareCluster() = default;
 
   // Encode 1..8 contiguous strips once per strip number, even across rolls. A strip center implies an odd count.
-  // Pass X 0..62, roll 0..4 and phase 0..15 by value. Invalid inputs fail isValid() without throwing.
+  // Pass X 0..62, Y 1..5 and phase 0..15 by value. Invalid inputs fail isValid() without throwing.
   static RPCFirmwareCluster makeRPC(
       uint32_t rawid, int16_t bx, uint8_t x_code, uint8_t y_code, uint8_t subbx, uint8_t strip_count) {
     if (strip_count < 1 || strip_count > 8 || (strip_count & 1) == (x_code & 1))
       return RPCFirmwareCluster(rawid, bx, x_code, y_code, subbx, 0, 0, kInvalid);
     const uint8_t size_code = (strip_count - 1) / 2;
-    return RPCFirmwareCluster(rawid, bx, x_code, y_code, subbx, 0, size_code, kRPCGroupedSize);
+    return RPCFirmwareCluster(rawid, bx, x_code, y_code, subbx, 0, size_code, kRPCOneBasedY);
   }
 
   // Copy one full-chamber iRPC word by value. X spans 0..190, Y spans 1..31 and size spans 1..8.
@@ -48,7 +48,7 @@ public:
   uint8_t timeFine() const { return time_fine_; }
   uint8_t sizeCode() const { return size_; }
   uint8_t detectorType() const { return isRPC() ? kRPC : (isIRPC() ? kiRPC : kInvalid); }
-  bool isRPC() const { return detector_type_ == kRPCGroupedSize; }
+  bool isRPC() const { return detector_type_ == kRPCOneBasedY; }
   bool isIRPC() const { return detector_type_ == kIRPCZeroBasedX; }
   uint8_t subBX() const { return time_coarse_; }
 
@@ -61,7 +61,7 @@ public:
   }
 
   // Pack one conventional RPC slot by value for firmware comparisons. BX and detector ID are external.
-  // Invalid or non-RPC inputs yield the reserved roll code 7 without throwing. A zero word is valid.
+  // Invalid or non-RPC inputs yield the reserved roll code 7 without throwing. Y zero is reserved.
   uint16_t rpcWord() const {
     if (!isRPC() || !isValid())
       return 0x0007;
@@ -90,7 +90,7 @@ public:
     if (rawid_ == 0 || stripRange().first == 0)
       return false;
     if (isRPC())
-      return y_code_ <= 4 && time_coarse_ < 16 && time_fine_ == 0;
+      return y_code_ >= 1 && y_code_ <= 5 && time_coarse_ < 16 && time_fine_ == 0;
     return y_code_ >= 1 && y_code_ <= 31 && time_coarse_ < 10 && time_fine_ < 4;
   }
 
@@ -112,8 +112,8 @@ private:
         size_(size),
         detector_type_(format) {}
 
-  // RPC format 10 stored a count, so values 1..3 would silently select a different size group.
-  static constexpr uint8_t kRPCGroupedSize = 11;
+  // Format 11 used Y 0..4. Reusing its tag would map codes 1..4 to the wrong roll positions.
+  static constexpr uint8_t kRPCOneBasedY = 12;
   static constexpr uint8_t kIRPCZeroBasedX = 9;
   uint32_t rawid_{0};
   int16_t bx_{0};
